@@ -1,0 +1,11 @@
+# A library package does not commit its lock file: it would pin resolution for
+# nobody (customers resolve against their own app) and go stale immediately.
+# The example app below is an application and does commit one.
+/pubspec.lock
+
+# Dart and Flutter build output. The repository root also ignores these; this
+# file keeps the package self-contained if it is ever extracted on its own.
+.dart_tool/
+.packages
+build/
+doc/api/

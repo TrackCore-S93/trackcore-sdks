@@ -1,0 +1,39 @@
+name: trackcore
+description: >-
+  TrackCore Flutter/Dart SDK core. Typed, null-safe access to the TrackCore
+  nutrition API, with exact decimal nutrient values and a closed error
+  enumeration.
+version: 0.1.0
+repository: https://github.com/TrackCore-S93/track-core
+issue_tracker: https://github.com/TrackCore-S93/track-core/issues
+documentation: https://docs.trackcore.dev
+
+environment:
+  sdk: ^3.4.0
+
+# -----------------------------------------------------------------------------
+# SDK-F1 / SDK-F2 — the dependency surface is EMPTY, on purpose.
+#
+# `grounds` already pins `http` back to ^0.13.6 with a `dependency_overrides`
+# entry while asking for ^1.2.2 (API_REQUIREMENTS §4). No constraint this
+# package could write would help it: http 0.13.6 declares `sdk: >=2.19.0 <3.0.0`
+# and therefore cannot resolve against any Dart 3 SDK at all. A "wide" range
+# like '>=0.13.6 <2.0.0' would look accommodating and resolve to 1.x anyway.
+#
+# So the core takes no runtime dependency. It cannot conflict with anything,
+# which is the only version of SDK-F1 that is actually true. The default
+# transport is built on `dart:io` (native) and `dart:js_interop` fetch (web),
+# both of which are part of the Dart SDK; anything else plugs in through
+# `TrackCoreHttpAdapter` (see README, "Bring your own HTTP client").
+#
+# `flutter` is deliberately NOT a dependency either: the core is pure Dart, so
+# a Flutter app inherits no plugin, no platform channel and no permission from
+# it (SDK-F3, SDK-X4), and the same package serves a Dart server. The native
+# sub-packages — trackcore_scanner (T-113), trackcore_voice (T-114),
+# trackcore_health (T-118) — are where Flutter enters.
+# -----------------------------------------------------------------------------
+dependencies:
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.25.0

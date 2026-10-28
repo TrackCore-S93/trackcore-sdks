@@ -1,0 +1,285 @@
+// ╔══════════════════════════════════════════════════════════════════════════╗
+// ║  PLACEHOLDER — T-107 REPLACES THIS FILE                                  ║
+// ║  Hand-written against captured responses, reconciled against             ║
+// ║  contracts/openapi.yaml on 2026-10-27. Type names are the spec's schema  ║
+// ║  names, matching the JS SDK (SDK-C9).                                    ║
+// ╚══════════════════════════════════════════════════════════════════════════╝
+
+/// The shapes the three foods endpoints return, plus capabilities and health.
+library;
+
+import '../json/tc_decimal.dart';
+import 'enums.dart';
+import 'food.dart';
+
+/// `GET /v1/foods/search`.
+final class SearchResults {
+  /// Creates a page of results.
+  const SearchResults({
+    required this.query,
+    required this.searchType,
+    required this.page,
+    required this.pageSize,
+    required this.pageSizeClamped,
+    required this.hasMore,
+    required this.results,
+    this.totalResults,
+  });
+
+  /// Reads a `/v1/foods/search` body.
+  factory SearchResults.fromJson(Map<String, Object?> json) => SearchResults(
+        query: json['query'] as String? ?? '',
+        searchType: json['search_type'] as String? ?? '',
+        page: _int(json['page']) ?? 0,
+        pageSize: _int(json['page_size']) ?? 0,
+        pageSizeClamped: json['page_size_clamped'] as bool? ?? false,
+        hasMore: json['has_more'] as bool? ?? false,
+        totalResults: _int(json['total_results']),
+        results: switch (json['results']) {
+          final List<Object?> list => List.unmodifiable(
+              list.map((f) => Food.fromJson(f! as Map<String, Object?>)),
+            ),
+          _ => const <Food>[],
+        },
+      );
+
+  /// The query the server actually ran, trimmed.
+  final String query;
+
+  /// What kind of search ran. Always `keyword`, reported every time.
+  ///
+  /// A `const` in the spec, kept as a `String` here because its value carries
+  /// no branch. D-002 / P-007: keyword matching, not meaning matching — the
+  /// other word appears on no customer-facing surface, enforced by a CI check.
+  final String searchType;
+
+  /// The zero-based page number.
+  final int page;
+
+  /// The page size that was **actually applied**, after clamping.
+  ///
+  /// Reported rather than silently ignored (edge case 5).
+  final int pageSize;
+
+  /// Whether the server reduced the requested page size.
+  ///
+  /// Asking for nothing and getting the default is **not** a clamp.
+  final bool pageSizeClamped;
+
+  /// Whether another page exists.
+  final bool hasMore;
+
+  /// How many results exist in total, or `null` where the provider gave none.
+  ///
+  /// **A missing total is not zero.**
+  final int? totalResults;
+
+  /// The foods on this page, each with its full serving list (DM-S1).
+  final List<Food> results;
+
+  /// Whether this page has no results.
+  ///
+  /// A query that matched nothing is a `200` with an empty list, **never** the
+  /// answer to an outage (US-10).
+  bool get isEmpty => results.isEmpty;
+
+  /// Whether this page has results.
+  bool get isNotEmpty => results.isNotEmpty;
+
+  @override
+  String toString() =>
+      'SearchResults("$query", page $page, ${results.length} result(s))';
+}
+
+/// `GET /v1/foods?ids=a,b,c`.
+final class BatchReadResult {
+  /// Creates a batch result.
+  const BatchReadResult({required this.found, required this.missing});
+
+  /// Reads a `/v1/foods?ids=…` body.
+  factory BatchReadResult.fromJson(Map<String, Object?> json) =>
+      BatchReadResult(
+        found: switch (json['found']) {
+          final List<Object?> list => List.unmodifiable(
+              list.map((f) => Food.fromJson(f! as Map<String, Object?>)),
+            ),
+          _ => const <Food>[],
+        },
+        missing: switch (json['missing']) {
+          final List<Object?> list =>
+            List.unmodifiable(list.whereType<String>()),
+          _ => const <String>[],
+        },
+      );
+
+  /// The foods that resolved.
+  final List<Food> found;
+
+  /// The ids that did not resolve, in request order.
+  ///
+  /// **Every unresolvable id is listed; none is silently omitted** (US-5). An
+  /// id is here because it is genuinely unresolvable — malformed, or another
+  /// tenant's custom food — and **never** because a lookup failed transiently:
+  /// that is a `502` for the whole request. That split is deliberate on the
+  /// server, and it is what makes it safe to act on this list (dropping a
+  /// favourite, pruning a cache), which you could not do if an outage could put
+  /// an id in it.
+  final List<String> missing;
+
+  /// The food with [foodId], or `null` if it was in [missing].
+  Food? operator [](String foodId) {
+    for (final food in found) {
+      if (food.foodId == foodId) return food;
+    }
+    return null;
+  }
+
+  @override
+  String toString() =>
+      'BatchReadResult(${found.length} found, ${missing.length} missing)';
+}
+
+/// One row of the capability catalogue (PF-A2).
+final class Capability {
+  /// Creates a capability row.
+  const Capability({
+    required this.code,
+    required this.name,
+    required this.description,
+    required this.availability,
+    required this.selectable,
+    required this.billable,
+    required this.requiresEntitlement,
+    required this.requiresDpa,
+    required this.costClass,
+    this.billedAs,
+  });
+
+  /// Reads one `capabilities[]` entry.
+  factory Capability.fromJson(Map<String, Object?> json) => Capability(
+        code: json['code'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        description: json['description'] as String? ?? '',
+        availability: CapabilityAvailability.fromWireName(
+            json['availability'] as String?),
+        selectable: json['selectable'] as bool? ?? false,
+        billable: json['billable'] as bool? ?? false,
+        requiresEntitlement: json['requires_entitlement'] as bool? ?? false,
+        requiresDpa: json['requires_dpa'] as bool? ?? false,
+        costClass:
+            CapabilityCostClass.fromWireName(json['cost_class'] as String?),
+        billedAs: json['billed_as'] as String?,
+      );
+
+  /// The scope name used in an `entitlement_required` body, for example
+  /// `nutrition.database`.
+  final String code;
+
+  /// Its display name.
+  final String name;
+
+  /// What it does.
+  final String description;
+
+  /// Whether it can be bought today.
+  ///
+  /// A [CapabilityAvailability.comingSoon] row is listed and is neither
+  /// [selectable] nor [billable] — PF-A2 requires it *visible* and *not
+  /// selectable*, and omitting it would satisfy neither half.
+  final CapabilityAvailability availability;
+
+  /// Whether a customer can select it today.
+  final bool selectable;
+
+  /// Whether using it costs anything.
+  final bool billable;
+
+  /// Whether a plan entitlement is required.
+  final bool requiresEntitlement;
+
+  /// Whether a data processing agreement must be signed first.
+  final bool requiresDpa;
+
+  /// Its cost band.
+  final CapabilityCostClass costClass;
+
+  /// Which capability's meter this one's calls land on, where not its own
+  /// (PF-E5).
+  final String? billedAs;
+
+  @override
+  String toString() => 'Capability($code, ${availability.wireName})';
+}
+
+/// `GET /v1/capabilities` (PF-A2).
+final class CapabilityCatalogue {
+  /// Creates a catalogue.
+  const CapabilityCatalogue({
+    required this.environment,
+    required this.capabilities,
+  });
+
+  /// Reads a `/v1/capabilities` body.
+  factory CapabilityCatalogue.fromJson(Map<String, Object?> json) =>
+      CapabilityCatalogue(
+        environment:
+            CatalogueEnvironment.fromWireName(json['environment'] as String?),
+        capabilities: switch (json['capabilities']) {
+          final List<Object?> list => List.unmodifiable(
+              list.map((c) => Capability.fromJson(c! as Map<String, Object?>)),
+            ),
+          _ => const <Capability>[],
+        },
+      );
+
+  /// Which environment the credential belongs to.
+  ///
+  /// PF-K5: a test credential is served by the same code path and marked here.
+  final CatalogueEnvironment environment;
+
+  /// Every capability, "coming soon" ones included.
+  final List<Capability> capabilities;
+
+  /// The row with [code], or `null`.
+  Capability? operator [](String code) {
+    for (final capability in capabilities) {
+      if (capability.code == code) return capability;
+    }
+    return null;
+  }
+}
+
+/// `GET /healthz` and `GET /readyz`.
+///
+/// Liveness only: it touches nothing and proves nothing else. A healthy answer
+/// here does not promise a successful food read — the probe deliberately does
+/// not call the upstream provider, because a readiness check that depends on a
+/// third party takes the service out of rotation during someone else's blip.
+final class ProbeOk {
+  /// Creates a probe result.
+  const ProbeOk({required this.status, required this.version});
+
+  /// Reads a `/healthz` body.
+  factory ProbeOk.fromJson(Map<String, Object?> json) => ProbeOk(
+        status: json['status'] as String? ?? '',
+        version: json['version'] as String? ?? '',
+      );
+
+  /// `ok` when the service is up.
+  final String status;
+
+  /// The deployed service version.
+  final String version;
+
+  /// Whether the service reported itself healthy.
+  bool get isOk => status == 'ok';
+
+  @override
+  String toString() => 'ProbeOk($status, $version)';
+}
+
+int? _int(Object? value) => switch (value) {
+      final TcDecimal d => d.toBigIntExact()?.toInt(),
+      final int i => i,
+      _ => null,
+    };

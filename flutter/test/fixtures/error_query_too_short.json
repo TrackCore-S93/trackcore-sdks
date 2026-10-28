@@ -1,0 +1,1 @@
+{"error":{"code":"query_too_short","message":"The search query is shorter than 2 characters.","request_id":"f4b321d42aece4c6eac4f862e510d5f2","docs_url":"https://docs.trackcore.dev/errors/query_too_short","retry_after_seconds":null,"limit":2}}

@@ -1,0 +1,445 @@
+# TrackCore Flutter / Dart SDK — core
+
+**T-110.** Typed, null-safe access to the TrackCore nutrition API, with exact
+decimal nutrient values and the closed 37-code error enumeration.
+
+```dart
+final client = TrackCoreClient.publishable(publishableKey: 'tc_pk_live_…');
+
+try {
+  final page = await client.foods.search('apple', pageSize: 10);
+  final food = await client.foods.get(page.results.first.foodId);
+  final serving = food.defaultServing!;
+
+  print(serving.nutrition['energy']?.value);        // 72
+  print(serving.metricAmount);                      // 138.000 — exactly
+  print(serving.nutrition['vitamin_d']);            // null, which is not 0
+} on TrackCoreApiException catch (error) {
+  switch (error.code) {
+    case TrackCoreErrorCode.foodGone:              // prune it from your cache
+    case TrackCoreErrorCode.capabilityMaintenance: // show a banner
+    default:                                       // error.message, error.requestId
+  }
+} finally {
+  client.close();
+}
+```
+
+A runnable walkthrough is in [`example/trackcore_example.dart`](example/trackcore_example.dart)
+— it replays captured responses, so `dart run example/trackcore_example.dart`
+works with no server, no key and no network. A one-screen Flutter app is in
+[`example/flutter_app/`](example/flutter_app/).
+
+---
+
+## Status
+
+Core only. The native sub-packages are separate tasks and separate packages:
+barcode camera (T-113), voice→text (T-114), health (T-118). Keeping them out
+means an app that only searches foods inherits no camera, microphone or health
+permission (SDK-F3, SDK-X4).
+
+The surface this SDK covers is everything the API serves today:
+
+| Method | Endpoint |
+|---|---|
+| `client.foods.search(…)` | `GET /v1/foods/search` |
+| `client.foods.get(id)` | `GET /v1/foods/{food_id}` (with `If-None-Match` → `304`) |
+| `client.foods.batch(ids)` | `GET /v1/foods?ids=…` |
+| `client.capabilities.list()` | `GET /v1/capabilities` |
+| `client.health()` | `GET /healthz` |
+
+Barcode, NLP, vision, ingredients and the diary have no endpoint yet. They are
+absent from this SDK rather than present and throwing — a developer should learn
+a gap from autocomplete, not from a runtime error (D-004, D-015).
+
+**Device shipping is blocked on OQ-10** (T-127). Until the device credential
+model is answered, the only credential this SDK can send is a publishable key.
+
+---
+
+## The decimal decision
+
+Every nutrient value arrives as a **JSON number**. That is the product: the
+upstream provider sends `"calories": "72"` and TrackCore returns `72`.
+`contracts/openapi.yaml` types these as `number` + `format: decimal` +
+`x-trackcore-decimal: true`, and specifies that *the provider's own scale is
+preserved* — `138.000` comes back as `138.000`, not `138`.
+
+Dart has no built-in decimal, and `double` is IEEE-754. Three things break if a
+nutrient becomes one:
+
+```dart
+jsonDecode('{"v":138.000}')['v']   // 138.0        — the scale is gone
+jsonDecode('{"v":0.039}')['v']     // 0.039000000000000000832667…
+0.1 + 0.2                          // 0.30000000000000004
+```
+
+The third compounds across a day's logging, which is exactly the drift the
+backend was built to remove.
+
+### What this SDK does
+
+A purpose-built **`TcDecimal`**, with its own JSON reader (`TcJson`). Two things
+it holds:
+
+* the **literal token** the server sent, so `toString()` returns `138.000` and a
+  decoded response re-encodes byte for byte;
+* an exact `(BigInt unscaled, int scale)` pair, so comparison and ordering never
+  touch a `double`.
+
+`toDoubleLossy()` is the only way out to a `double`, and is named so the loss is
+visible in review.
+
+### Why not `package:decimal`
+
+`contracts/README.md` recommends it for Dart. It is a good package and it was
+the obvious first choice, but it loses the half of the contract the spec is most
+explicit about:
+
+```dart
+Decimal.parse('138.000').toString()   // '138'  — measured, decimal 3.2.6
+Decimal.parse('138.000').scale        // 0
+```
+
+`Decimal` is backed by a `Rational`, which normalises. The *value* is exact —
+`DM-N1` is satisfied — but the **scale is not preserved**, so a response cannot
+round-trip, an ETag computed over a re-serialised body will not match, and
+`138.000 g` is displayed as `138 g` even though the provider said three decimal
+places.
+
+Two smaller reasons, both measured:
+
+* **It is five transitive packages**: `intl`, `rational`, `clock`, `meta`,
+  `path`. `flutter_localizations` from the Flutter SDK pins `intl: 0.20.2`
+  **exactly**, and `decimal` asks for `>=0.19.0 <0.21.0`. They resolve together
+  today — verified against Flutter 3.38.8 — but the two constraints move
+  independently, and the day they stop overlapping every customer using
+  localisation needs a `dependency_overrides` entry. SDK-F1 exists because
+  `grounds` is already in that position over `http`.
+* **It has arithmetic operators.** See the next section: this SDK offers none on
+  purpose, and a decimal type with `*` on it is the tool that caused the bug.
+
+### The trade-off, stated plainly
+
+`TcDecimal` is roughly 180 lines this team maintains instead of a package
+somebody else maintains, and it has **no arithmetic** — no `+`, no `*`, no
+`compareTo`-driven aggregation helpers. If you need to total a day's calories
+for a chart, read `unscaled`/`scale` and do exact integer maths, or call
+`toDoubleLossy()` and accept the loss for a pixel value. Totals a user sees
+should come from the server.
+
+T-107 regenerates the models from the spec. **It must keep `TcDecimal`** — no
+stock generator maps `format: decimal` onto anything but `double`, which
+`contracts/README.md` says outright. The parity gate should assert `138.000`,
+`0.1` and `9007199254740993`; `test/spec_conformance_test.dart` already does.
+
+---
+
+## No client-side nutrition maths
+
+`grounds` lost **12 of 19 nutrients** when a user changed a portion, because the
+scaling code enumerated the fields it knew about and the data had more. DM-N9,
+DM-N10 and SDK-C2 forbid client-side scaling; this SDK makes it unreachable
+rather than discouraged:
+
+* **`NutritionDocument` is an opaque ordered map**, never a class with named
+  nutrient fields. There is no field to forget, no copy constructor to update,
+  and no way to build a modified copy. A nutrient added to the catalogue — OQ-8
+  is open and every row is still `candidate` — changes no line of this SDK and
+  no line of yours.
+* **`TcDecimal` declares no arithmetic operators.**
+* **There is no `scale` method anywhere.** `POST /v1/foods/scale` is not built;
+  until it is, this SDK does not approximate it.
+* `test/nutrition_document_test.dart` asserts both halves: every nutrient
+  present before an operation is present after it with an identical literal, and
+  a source scan fails the build if anyone adds an arithmetic operator or a
+  `scale*` method to the public types.
+
+**To change a portion, select a different `Serving`.** Every food read returns
+every serving (DM-S1) — search results included — each with its own complete,
+server-computed nutrition. No arithmetic, and no second call:
+
+```dart
+final medium = food.servingById('fs:35718:32915')!;   // 72 kcal, 138.000 g
+final hundred = food.servings.firstWhere((s) => s.isMetricDefault); // 52 kcal
+```
+
+### Three states, kept apart
+
+```dart
+serving.nutrition.contains('magnesium')   // false — not on this food (DM-N8)
+serving.nutrition.contains('vitamin_d')   // true
+serving.nutrition['vitamin_d']            // null  — provider gave none (DM-N2)
+serving.nutrition['cholesterol']!.value   // 0     — provider reported zero
+```
+
+A nutrient nobody supplied is **not** zero. Both reference apps collapsed these;
+`grounds` invented a `hasNutrientsAdded` boolean to work around it. Use
+`contains` as the discriminator.
+
+---
+
+## Keys: a secret key cannot be used from a client
+
+`tc_pk_…` is **publishable** — meant to be in your binary. `tc_sk_…` is
+**secret, server-side only**. A secret key in an app store build is a string
+constant in a decompilable archive; both of this product's reference apps
+shipped one, and rotating it afterwards means a forced update for every
+installed copy.
+
+There are two constructors and no general one, so the secret path cannot be
+reached by autocomplete:
+
+```dart
+// Anything you ship.
+TrackCoreClient.publishable(publishableKey: 'tc_pk_live_…');
+
+// Server-side Dart, and nowhere else.
+TrackCoreClient.serverSideSecret(
+  secretKey: Platform.environment['TRACKCORE_SECRET_KEY']!,
+  iUnderstandThisKeyMustNeverShipInAnAppBinary: true,
+);
+```
+
+| Where | `tc_pk_…` | `tc_sk_…` |
+|---|---|---|
+| Web / Flutter web | allowed | **refused**, no override exists |
+| iOS / Android | allowed | **refused**, no override exists |
+| macOS / Windows / Linux | allowed | refused unless `iUnderstandThisKeyMustNeverShipInAnAppBinary: true` |
+
+Desktop is the one ambiguous case: Dart cannot distinguish a shipped Flutter
+desktop app from a `dart run` server process, so that judgement is a person's.
+The argument is named the way it is so that it cannot be passed by accident and
+cannot be missed in a diff.
+
+`TrackCoreClient.publishable` also refuses a `tc_sk_…` key outright, and a
+malformed key is rejected locally as `credential_malformed` — the same row the
+gateway would return, decided here so no credential leaves the device to be told
+it was the wrong shape. Keys are never printed: `TrackCoreApiKey.toString()` is
+`tc_sk_live_••••••••`, and the only way to the value is an explicit `reveal()`
+(PF-K8, SDK-C7). A non-`https` base URL is refused except on loopback.
+
+---
+
+## Errors
+
+Every failure is a typed exception carrying the contract's `code`, `message`,
+`request_id` and `docs_url` (SDK-C3). **Switch on `code`, never on `message`.**
+
+| Exception | When |
+|---|---|
+| `TrackCoreApiException` | TrackCore answered with an error envelope |
+| `TrackCoreValidationException` | the SDK refused before sending — same `code`, `requestId` is `null` |
+| `TrackCoreTransportException` | no response: connect failure, timeout, retries exhausted |
+| `TrackCoreProtocolException` | a response this SDK cannot read |
+| `TrackCoreConfigurationException` | a bad key, a secret key from a client, a non-https base URL |
+
+**No upstream text ever reaches you.** `message` is rendered on the server from
+the catalogue row, so it cannot contain a provider's message, a stack frame or
+an internal URL. When a response is *not* a TrackCore envelope — a proxy's HTML,
+a captive portal — the SDK raises a `TrackCoreProtocolException` that describes
+the shape of the problem and **carries none of the content** (PF-X3).
+
+Two gaps in the contract that this SDK mirrors rather than works around:
+
+* **There is no `405`.** A method mismatch answers `404 resource_not_found` —
+  the enumeration is closed and has no slot for 405. Verified live.
+* **`key_revoked` is emitted by nothing.** The gateway emits `credential_revoked`
+  for both conditions. Branch on `credential_revoked`.
+
+---
+
+## Retry, backoff and the 502
+
+| Failure | Retried? |
+|---|---|
+| connect failure, timeout | yes, to `maxAttempts` (3) |
+| `429`, `503` (bare), `504` | yes, to `maxAttempts` |
+| **`502`** | **at most `badGatewayMaxAttempts` (2) — one retry** |
+| `503 capability_maintenance` | **no** |
+| `500 internal_error` | **no** |
+| every other `4xx` | no |
+| TLS handshake failure, cancellation | no |
+
+**Why 502 is capped.** A 502 from TrackCore means "something I depend on did not
+answer me". It is produced both by a genuine provider outage, which a retry may
+survive, and by a request the provider refused as malformed, which no number of
+retries can fix. The two are indistinguishable from here — the envelope carries
+`upstream: "fatsecret"` and nothing more, deliberately, because PF-X3 forbids
+leaking the provider's status or message. So it gets one more go rather than a
+full ladder. Set `badGatewayMaxAttempts: 1` to never retry one.
+`badGatewayMaxAttempts` may not exceed `maxAttempts` — a constructor
+`ArgumentError`, mirroring the server-side guard added for BUG-001.
+
+**Why `capability_maintenance` is not retried.** It is a decision, not an
+outage. `retry_after_seconds` says when to come back, and the customer is
+expected to show a banner — catch it with `error.isMaintenance` (SDK-O5).
+`grounds` keys its kill switch on 502/503 together and so cannot tell a planned
+window from a provider blip.
+
+Backoff is exponential with **full jitter** and a `totalDeadline` (20 s) across
+all attempts, backoff included; a retry whose wait would run past the deadline
+is not taken. `Retry-After` overrides the computation and is capped at
+`maxRetryAfter` (30 s) — a server asking a foreground UI to sleep for an hour is
+not something to obey silently. Non-idempotent methods are retried only with an
+`Idempotency-Key` (SDK-C4); every endpoint today is a `GET`, and the rule is
+implemented now so the write endpoints cannot land without it.
+
+---
+
+## Caching: revalidation only, and no offline support
+
+`ETag` / `If-None-Match` revalidation is the **only** caching here (SDK-O4). A
+repeat read inside the TTL makes no network call; after it, one that usually
+comes back `304` with no body. The cache is in memory, bounded (256 entries,
+LRU) and never written to disk.
+
+```dart
+TrackCoreClient.publishable(
+  publishableKey: '…',
+  cacheOptions: TrackCoreCacheOptions(maxEntries: 256, ttl: Duration(minutes: 15)),
+);
+client.cache.length;   // expose it in your UI
+client.cache.clear();  // pull to refresh
+```
+
+This exists because `grounds` ships a Hive cache that is **disabled in code**:
+the API it was written against gave it no staleness signal (DM-F5). TrackCore
+returns a content-derived `ETag` on every food read, so the question has an
+answer and the cache can stay on.
+
+**There is no offline support, by decision (2026-10-23).** No queue, no mutation
+log, no client-side scaling: portion edits require the network and clients never
+do their own arithmetic. A 304 saves bytes and battery on a read the device
+could have made anyway; it does not make this SDK work on a plane, and nothing
+here pretends it does. The offline queue is T-112, and SDK-O1 is blocked on
+OQ-12 — editing a portion offline *is* client-side scaling, which SDK-C2 and
+DM-N10 forbid.
+
+---
+
+## Dependencies: there are none
+
+```yaml
+dependencies:   # empty, on purpose
+```
+
+SDK-F1 says this package must not force a `dependency_overrides` entry in any
+customer's `pubspec.yaml`. `grounds` already pins `http` back to `^0.13.6` with
+an override while asking for `^1.2.2` — and **no constraint this package could
+write would help it**: `http 0.13.6` declares `sdk: '>=2.19.0 <3.0.0'` and
+cannot resolve against any Dart 3 SDK at all. A "wide" `'>=0.13.6 <2.0.0'` range
+would look accommodating and resolve to 1.x anyway.
+
+So the core takes no runtime dependency and cannot conflict with anything. It is
+also **not** a Flutter package — pure Dart — so a Flutter app inherits no
+plugin, no platform channel and no permission from it, and the same package runs
+on a Dart server.
+
+### Bring your own HTTP client
+
+The default transport is `dart:io`'s `HttpClient` on native and the browser's
+`fetch` on web, both part of the Dart SDK. For a corporate proxy, a certificate
+pin, a logging interceptor, or because you already have a configured `dio`:
+
+```dart
+class DioAdapter implements TrackCoreHttpAdapter {
+  DioAdapter(this._dio);
+  final Dio _dio;
+
+  @override
+  Future<TrackCoreRawResponse> send(TrackCoreRawRequest request) async {
+    try {
+      final response = await _dio.requestUri<List<int>>(
+        request.uri,
+        options: Options(
+          method: request.method,
+          headers: request.headers,
+          responseType: ResponseType.bytes,
+          // Status codes are not failures; return them all.
+          validateStatus: (_) => true,
+          receiveTimeout: request.readTimeout,
+        ),
+      );
+      return TrackCoreRawResponse(
+        statusCode: response.statusCode!,
+        headers: {
+          for (final e in response.headers.map.entries)
+            e.key.toLowerCase(): e.value.join(', '),   // lower-case, always
+        },
+        bodyBytes: Uint8List.fromList(response.data ?? const []),
+      );
+    } on DioException catch (error) {
+      throw TrackCoreAdapterException(
+        'request failed',
+        kind: switch (error.type) {
+          DioExceptionType.connectionTimeout ||
+          DioExceptionType.receiveTimeout => TrackCoreAdapterFailureKind.timeout,
+          DioExceptionType.connectionError => TrackCoreAdapterFailureKind.connectFailed,
+          DioExceptionType.cancel => TrackCoreAdapterFailureKind.cancelled,
+          _ => TrackCoreAdapterFailureKind.other,
+        },
+        cause: error,
+      );
+    }
+  }
+
+  @override
+  void close() => _dio.close();
+}
+```
+
+Three rules for an adapter: return every response including 4xx and 5xx
+(a status code is not a failure), throw `TrackCoreAdapterException` only when no
+response arrived, and **lower-case the response header names** — the transport
+reads `etag`, `retry-after` and `x-request-id`, and preserving the server's
+casing silently breaks revalidation.
+
+---
+
+## Testing and development
+
+```sh
+dart pub get
+dart analyze                                  # must be clean
+dart test                                     # hermetic; no network
+dart compile js --no-source-maps -o "$(mktemp -d)/out.js" tool/web_smoke.dart
+
+# end to end against a running service
+TRACKCORE_BASE_URL=http://127.0.0.1:9912 dart test test/live_integration_test.dart
+```
+
+`dart compile js` is not optional in CI: `dart analyze` only ever sees the
+`dart:io` side of the conditional imports, so a web-only error in the `fetch`
+adapter would otherwise reach a customer's `flutter build web`.
+
+Every fixture under `test/fixtures/` is a **verbatim captured response** from a
+running `nutritiond`, not a hand-written mock — see
+[`test/fixtures/README.md`](test/fixtures/README.md). A mock can only confirm
+the shape you already believe in; the server's own fixture package carries the
+same note for the same reason.
+
+`test/spec_conformance_test.dart` is the hand-rolled stand-in for T-107's parity
+gate: it reads `contracts/openapi.yaml` and asserts that the key set of every
+hand-written model matches the schema, that the 37 codes match, and that the
+nutrient catalogue is a superset of what a food carries. It skips if the spec is
+not in the checkout.
+
+### Models are placeholders
+
+Every file under `lib/src/models/` carries a `PLACEHOLDER — T-107 REPLACES THIS
+FILE` banner. They were hand-written from the Go response structs and the
+captured responses before the spec existed, and are now reconciled against it:
+type names, field names and closed sets all match
+`contracts/openapi.yaml`'s schema names and the JS SDK's (SDK-C9), so generated
+models drop straight in.
+
+**Three design properties must survive regeneration**, because no generator
+produces them by default:
+
+1. `TcDecimal` for every `x-trackcore-decimal` field — and a **lexeme-preserving
+   parser** feeding it. Wrapping `jsonDecode`'s output is already too late; the
+   scale is gone before the wrapper sees it.
+2. `NutritionDocument` as an **opaque ordered map**, never named nutrient fields.
+3. **No arithmetic** on any of it.
