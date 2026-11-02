@@ -1,0 +1,37 @@
+# trackcore_scanner
+
+Optional Flutter camera for TrackCore barcode lookup. The core `trackcore`
+package does not depend on this one.
+
+`camera` ^0.12.2 opens the camera and streams frames. Those frames are decoded
+with ML Kit, limited to UPC-A, UPC-E, EAN-8 and EAN-13.
+
+```dart
+final session = TrackCoreScanSession();
+final pending = session.scanAndLookup(client);
+
+// In the widget tree:
+TrackCoreBarcodeScanner(session: session);
+```
+
+A miss from the server is a result. A missing declaration or a denial fails
+the session with `camera_permission_missing` or `camera_permission_denied`.
+
+## iOS
+
+`camera` asks for both keys. This scanner does not record audio (`enableAudio`
+is false); the microphone sentence is there because the plugin's own setup
+lists it.
+
+```xml
+<key>NSCameraUsageDescription</key>
+<string>Scan a food barcode.</string>
+<key>NSMicrophoneUsageDescription</key>
+<string>The camera plugin requires this key.</string>
+```
+
+## Android
+
+```xml
+<uses-permission android:name="android.permission.CAMERA" />
+```

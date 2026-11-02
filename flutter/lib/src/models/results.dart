@@ -5,7 +5,7 @@
 // ║  names, matching the JS SDK (SDK-C9).                                    ║
 // ╚══════════════════════════════════════════════════════════════════════════╝
 
-/// The shapes the three foods endpoints return, plus capabilities and health.
+/// The shapes the foods endpoints return, plus barcode lookup, capabilities and health.
 library;
 
 import '../json/tc_decimal.dart';
@@ -276,6 +276,57 @@ final class ProbeOk {
 
   @override
   String toString() => 'ProbeOk($status, $version)';
+}
+
+/// `GET /v1/foods/barcode/{code}`.
+///
+/// A miss is this object with [BarcodeStatus.notFound] and a null [food]. It
+/// is not an exception. [TrackCoreErrorCode.invalidBarcode] is the exception,
+/// and it means the digits never reached a provider.
+final class BarcodeLookup {
+  /// Creates a lookup result.
+  const BarcodeLookup({
+    required this.barcode,
+    required this.barcodeFormat,
+    required this.status,
+    required this.food,
+    required this.resolvedBy,
+    this.suggestionUrl,
+  });
+
+  /// Reads a `/v1/foods/barcode/{code}` body.
+  factory BarcodeLookup.fromJson(Map<String, Object?> json) {
+    final food = json['food'];
+    return BarcodeLookup(
+      barcode: json['barcode'] as String? ?? '',
+      barcodeFormat: BarcodeFormat.fromWireName(json['barcode_format'] as String?),
+      status: BarcodeStatus.fromWireName(json['status'] as String?),
+      food: food is Map<String, Object?> ? Food.fromJson(food) : null,
+      resolvedBy: json['resolved_by'] as String?,
+      suggestionUrl: json['suggestion_url'] as String?,
+    );
+  }
+
+  /// The digits the caller sent. A UPC-E is echoed as submitted.
+  final String barcode;
+
+  /// The symbology those digits were accepted as.
+  final BarcodeFormat barcodeFormat;
+
+  /// Whether a food was resolved.
+  final BarcodeStatus status;
+
+  /// The resolved food, `food_type: scan_food`. Null on a miss.
+  final Food? food;
+
+  /// `fatsecret` or `open_food_facts`. Null on a miss.
+  final String? resolvedBy;
+
+  /// Present on a miss: where a customer can submit the unresolved code.
+  final String? suggestionUrl;
+
+  /// Whether the lookup resolved a food.
+  bool get isFound => status == BarcodeStatus.found;
 }
 
 int? _int(Object? value) => switch (value) {

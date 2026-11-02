@@ -298,6 +298,61 @@ void main() {
     });
   });
 
+  group('barcode lookup', () {
+    test('reads a hit, including the decimal lexeme', () async {
+      final food = Fixtures.text(Fixtures.foodDetail)
+          .replaceFirst('"food_type":"search_food"', '"food_type":"scan_food"');
+      final (c, adapter) = client([
+        FakeReply.json(
+          200,
+          '{"barcode":"3017624010701","barcode_format":"EAN_13","status":"found",'
+          '"food":$food,"resolved_by":"open_food_facts"}',
+        ),
+      ]);
+      final result = await c.barcode.lookup('3017624010701');
+      expect(result.status, BarcodeStatus.found);
+      expect(result.barcodeFormat, BarcodeFormat.ean13);
+      expect(result.food?.foodType, FoodType.scanFood);
+      expect(result.food?.servings.first.metricAmount.toString(), '138.000');
+      expect(result.resolvedBy, 'open_food_facts');
+      expect(result.suggestionUrl, isNull);
+      expect(adapter.sent.single.uri.path, '/v1/foods/barcode/3017624010701');
+    });
+
+    test('a miss is a result', () async {
+      final (c, _) = client([
+        FakeReply.json(
+          200,
+          '{"barcode":"96385074","barcode_format":"EAN_8","status":"not_found",'
+          '"food":null,"resolved_by":null,"suggestion_url":"/v1/foods/suggestions"}',
+        ),
+      ]);
+      final result = await c.barcode.lookup('96385074');
+      expect(result.isFound, isFalse);
+      expect(result.food, isNull);
+      expect(result.suggestionUrl, '/v1/foods/suggestions');
+    });
+
+    test('invalid_barcode is the server error', () async {
+      final (c, _) = client([
+        FakeReply.json(
+          400,
+          '{"error":{"code":"invalid_barcode","message":"The supplied barcode is not valid.",'
+          '"request_id":"req_test","docs_url":"https://docs.trackcore.dev/errors/invalid_barcode",'
+          '"retry_after_seconds":null}}',
+        ),
+      ]);
+      await expectLater(
+        c.barcode.lookup('abc'),
+        throwsA(isA<TrackCoreApiException>().having(
+          (e) => e.code,
+          'code',
+          TrackCoreErrorCode.invalidBarcode,
+        )),
+      );
+    });
+  });
+
   group('lifecycle', () {
     test('close() releases the adapter and is idempotent', () {
       final adapter = FakeAdapter(const []);

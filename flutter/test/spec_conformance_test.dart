@@ -53,6 +53,10 @@ const Map<String, Set<String>> modelKeys = {
     'total_results', 'has_more', 'results',
   },
   'BatchReadResult': {'found', 'missing'},
+  'BarcodeLookup': {
+    'barcode', 'barcode_format', 'status', 'food', 'resolved_by',
+    'suggestion_url',
+  },
   'Capability': {
     'code', 'name', 'description', 'availability', 'selectable', 'billable',
     'requires_entitlement', 'billed_as', 'requires_dpa', 'cost_class',
@@ -138,13 +142,15 @@ void main() {
 
         matches('DataQuality', FoodDataQuality.values);
         matches('FoodType', FoodType.values);
+        matches('BarcodeFormat', BarcodeFormat.values);
+        matches('BarcodeStatus', BarcodeStatus.values);
         matches('CarbohydrateBasis', CarbohydrateBasis.values);
         matches('NutrientUnit', NutrientUnit.values);
         // These five are declared inline on a property rather than as a named
         // schema, so the expected set is pinned here and cross-checked below.
         matches('MetricUnit', MetricUnit.values, expected: {'g', 'ml'});
         matches('ProvenanceSource', ProvenanceSource.values,
-            expected: {'fatsecret', 'open_food_facts'});
+            expected: {'fatsecret', 'open_food_facts', 'usda', 'cnf'});
         matches('ReconciliationBasis', ReconciliationBasis.values,
             expected: {'per_100g', 'per_100ml', 'as_provided'});
         matches('EnergySource', EnergySource.values,

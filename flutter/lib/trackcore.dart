@@ -26,8 +26,12 @@
 ///   (decided 2026-10-23). `ETag`/`304` revalidation is the only caching here.
 library;
 
+export 'src/api/barcode_api.dart' show TrackCoreBarcodeApi;
 export 'src/api/capabilities_api.dart' show TrackCoreCapabilitiesApi;
 export 'src/api/foods_api.dart' show TrackCoreFoodsApi;
+export 'src/api/image_api.dart' show TrackCoreImageApi;
+export 'src/api/label_api.dart' show TrackCoreLabelApi;
+export 'src/api/nlp_api.dart' show TrackCoreNlpApi;
 export 'src/api/trackcore_client.dart'
     show TrackCoreClient, defaultTrackCoreBaseUrl, trackCoreSdkVersion;
 export 'src/auth/api_key.dart'
@@ -72,6 +76,8 @@ export 'src/models/enums.dart'
         CarbohydrateBasis,
         CatalogueEnvironment,
         EnergySource,
+        BarcodeFormat,
+        BarcodeStatus,
         FoodDataQuality,
         FoodType,
         MetricUnit,
@@ -85,6 +91,7 @@ export 'src/models/food.dart'
 export 'src/models/nutrition.dart' show NutrientValue, NutritionDocument;
 export 'src/models/results.dart'
     show
+        BarcodeLookup,
         BatchReadResult,
         Capability,
         CapabilityCatalogue,

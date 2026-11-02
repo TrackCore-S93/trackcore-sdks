@@ -34,7 +34,7 @@ final class TrackCoreRawRequest {
   /// (PF-K8); the bundled adapters log nothing at all.
   final Map<String, String> headers;
 
-  /// The request body, if any. `null` for every method in this SDK today.
+  /// The request body, if any. `null` for a GET. A label photo is the bytes.
   final Uint8List? body;
 
   /// How long to wait for the connection to be established.

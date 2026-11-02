@@ -23,8 +23,8 @@ abstract interface class WireEnum {
 /// What kind of food this is.
 ///
 /// DM-F6: all four values return the **same JSON shape**. One parser serves
-/// search, barcode, NLP, image recognition and label scan. Only `searchFood`
-/// occurs today — the other three have no endpoint yet.
+/// search, barcode, NLP, image recognition and label scan. `searchFood` is a
+/// search or detail read. `scanFood` is a barcode hit.
 enum FoodType implements WireEnum {
   /// A food read from a provider through search or a detail read.
   searchFood('search_food'),
@@ -35,7 +35,7 @@ enum FoodType implements WireEnum {
   /// A recipe.
   recipe('recipe'),
 
-  /// A food produced by an AI capture capability.
+  /// A barcode hit. Also the type an AI capture capability will return.
   scanFood('scan_food'),
 
   /// A value this build of the SDK does not know.
@@ -167,6 +167,12 @@ enum ProvenanceSource implements WireEnum {
 
   /// Open Food Facts.
   openFoodFacts('open_food_facts'),
+
+  /// USDA FoodData Central, via the v2 catalog.
+  usda('usda'),
+
+  /// Health Canada's Canadian Nutrient File, via the v2 catalog.
+  cnf('cnf'),
 
   /// A provider this build of the SDK does not know.
   unknown('');
@@ -330,6 +336,56 @@ enum CatalogueEnvironment implements WireEnum {
   /// Reads a wire value, falling back to [unknown].
   static CatalogueEnvironment fromWireName(String? value) =>
       _lookup(CatalogueEnvironment.values, value, CatalogueEnvironment.unknown);
+}
+
+/// The symbology a barcode was accepted as.
+enum BarcodeFormat implements WireEnum {
+  /// 12 digits.
+  upcA('UPC_A'),
+
+  /// 8 digits, number system 0 or 1, expanded to UPC-A before lookup.
+  upcE('UPC_E'),
+
+  /// 8 digits that are not a UPC-E.
+  ean8('EAN_8'),
+
+  /// 13 digits.
+  ean13('EAN_13'),
+
+  /// A value this build of the SDK does not know.
+  unknown('');
+
+  const BarcodeFormat(this.wireName);
+
+  @override
+  final String wireName;
+
+  /// Reads a wire value, falling back to [unknown].
+  static BarcodeFormat fromWireName(String? value) =>
+      _lookup(BarcodeFormat.values, value, BarcodeFormat.unknown);
+}
+
+/// Whether a barcode lookup resolved a food.
+///
+/// `notFound` is a successful response. It is not an error.
+enum BarcodeStatus implements WireEnum {
+  /// A food was resolved.
+  found('found'),
+
+  /// Nothing was resolved. The body still carries the barcode.
+  notFound('not_found'),
+
+  /// A value this build of the SDK does not know.
+  unknown('');
+
+  const BarcodeStatus(this.wireName);
+
+  @override
+  final String wireName;
+
+  /// Reads a wire value, falling back to [unknown].
+  static BarcodeStatus fromWireName(String? value) =>
+      _lookup(BarcodeStatus.values, value, BarcodeStatus.unknown);
 }
 
 T _lookup<T extends WireEnum>(List<T> values, String? wire, T fallback) {

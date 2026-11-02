@@ -10,8 +10,12 @@ import '../http/http_adapter.dart';
 import '../http/retry_policy.dart';
 import '../http/transport.dart';
 import '../models/results.dart';
+import 'barcode_api.dart';
 import 'capabilities_api.dart';
 import 'foods_api.dart';
+import 'image_api.dart';
+import 'label_api.dart';
+import 'nlp_api.dart';
 
 /// This package's version. Sent in the `User-Agent`.
 const String trackCoreSdkVersion = '0.1.0';
@@ -43,6 +47,10 @@ final Uri defaultTrackCoreBaseUrl = Uri.parse('https://api.trackcore.dev');
 final class TrackCoreClient {
   TrackCoreClient._(this._transport, this._cache)
       : foods = TrackCoreFoodsApi(_transport),
+        barcode = TrackCoreBarcodeApi(_transport),
+        label = TrackCoreLabelApi(_transport),
+        image = TrackCoreImageApi(_transport),
+        nlp = TrackCoreNlpApi(_transport),
         capabilities = TrackCoreCapabilitiesApi(_transport);
 
   /// Builds a client from a **publishable** key (`tc_pk_…`).
@@ -186,6 +194,18 @@ final class TrackCoreClient {
 
   /// Foods: `search`, `get`, `batch`.
   final TrackCoreFoodsApi foods;
+
+  /// Barcode lookup. There is no camera method on this object.
+  final TrackCoreBarcodeApi barcode;
+
+  /// Label extraction. Pass photo bytes. Capture lives in `trackcore_label`.
+  final TrackCoreLabelApi label;
+
+  /// Food and fridge photos. Pass photo bytes. Capture lives in `trackcore_label`.
+  final TrackCoreImageApi image;
+
+  /// Speech or text, searched as ten foods. Pass a recording or a transcript.
+  final TrackCoreNlpApi nlp;
 
   /// The capability catalogue: `capabilities.list()`.
   final TrackCoreCapabilitiesApi capabilities;

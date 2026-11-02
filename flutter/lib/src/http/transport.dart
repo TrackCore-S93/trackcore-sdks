@@ -3,6 +3,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import '../auth/api_key.dart';
 import '../errors/error_code.dart';
@@ -377,9 +378,14 @@ final class TrackCoreTransport {
     return true;
   }
 
-  void _reportFailure(String path, int attempts, DateTime started) {
+  void _reportFailure(
+    String path,
+    int attempts,
+    DateTime started, {
+    String method = 'GET',
+  }) {
     onResponse?.call(TrackCoreResponseMeta(
-      method: 'GET',
+      method: method,
       path: path,
       statusCode: 0,
       attempts: attempts,
@@ -401,6 +407,114 @@ final class TrackCoreTransport {
         : base;
     final right = path.startsWith('/') ? path : '/$path';
     return '$left$right';
+  }
+
+  /// Sends one `POST` and returns its decoded body.
+  ///
+  /// One attempt. A label photo is not sent again: a second try is a second
+  /// scan. [readTimeout] and [deadline] override the budgets used for a food
+  /// read, because a scan takes longer.
+  Future<TransportResult> post(
+    String path, {
+    required Uint8List body,
+    required String contentType,
+    Map<String, String>? query,
+    Duration? readTimeout,
+    Duration? deadline,
+  }) async {
+    var uri = baseUrl.replace(path: _joinPaths(baseUrl.path, path));
+    if (query != null && query.isNotEmpty) {
+      uri = uri.replace(queryParameters: query);
+    }
+    final started = _clock();
+    final until = started.add(deadline ?? retryPolicy.totalDeadline);
+    final headers = <String, String>{
+      'authorization': 'Bearer ${apiKey.reveal()}',
+      'accept': 'application/json',
+      'content-type': contentType,
+      'user-agent': userAgent,
+    };
+
+    try {
+      final response = await adapter.send(TrackCoreRawRequest(
+        method: 'POST',
+        uri: uri,
+        headers: headers,
+        body: body,
+        connectTimeout: _clampToDeadline(connectTimeout, until),
+        readTimeout: _clampToDeadline(readTimeout ?? this.readTimeout, until),
+      ));
+      final requestId = response.headers['x-request-id'];
+      final status = response.statusCode;
+      if (status >= 200 && status < 300) {
+        final Map<String, Object?> decodedBody;
+        try {
+          final decoded = TcJson.decodeBytes(response.bodyBytes);
+          if (decoded is! Map<String, Object?>) {
+            throw const TcJsonException('the body is not a JSON object');
+          }
+          decodedBody = decoded;
+        } on TcJsonException catch (error) {
+          throw TrackCoreProtocolException(
+            'HTTP $status with an unreadable body: ${error.message}',
+            httpStatus: status,
+            requestId: requestId,
+            contentType: response.headers['content-type'],
+          );
+        }
+        final meta = TrackCoreResponseMeta(
+          method: 'POST',
+          path: path,
+          statusCode: status,
+          attempts: 1,
+          elapsed: _clock().difference(started),
+          servedFromCache: false,
+          revalidated: false,
+          requestId: requestId,
+        );
+        onResponse?.call(meta);
+        return TransportResult(
+          body: decodedBody,
+          meta: meta,
+          etag: response.headers['etag'],
+        );
+      }
+
+      final failure = decodeErrorResponse(
+        httpStatus: status,
+        bodyBytes: response.bodyBytes,
+        headers: response.headers,
+      );
+      onResponse?.call(TrackCoreResponseMeta(
+        method: 'POST',
+        path: path,
+        statusCode: status,
+        attempts: 1,
+        elapsed: _clock().difference(started),
+        servedFromCache: false,
+        revalidated: false,
+        requestId: requestId,
+        errorCode: failure is TrackCoreApiException ? failure.code : null,
+      ));
+      throw failure;
+    } on TrackCoreAdapterException catch (error) {
+      _reportFailure(path, 1, started, method: 'POST');
+      throw TrackCoreTransportException(
+        error.message,
+        attempts: 1,
+        kind: switch (error.kind) {
+          TrackCoreAdapterFailureKind.connectFailed =>
+            TrackCoreTransportFailure.connectFailed,
+          TrackCoreAdapterFailureKind.timeout =>
+            TrackCoreTransportFailure.timeout,
+          TrackCoreAdapterFailureKind.cancelled =>
+            TrackCoreTransportFailure.cancelled,
+          TrackCoreAdapterFailureKind.other =>
+            TrackCoreTransportFailure.adapterFailure,
+        },
+        cause: error.cause ?? error,
+      );
+    }
   }
 
   /// Releases the adapter.
