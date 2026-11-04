@@ -2,7 +2,9 @@
 library;
 
 import '../auth/api_key.dart';
+import '../auth/external_id.dart';
 import '../auth/runtime_surface.dart';
+import '../errors/error_code.dart';
 import '../errors/exceptions.dart';
 import '../http/default_adapter.dart';
 import '../http/etag_cache.dart';
@@ -10,8 +12,10 @@ import '../http/http_adapter.dart';
 import '../http/retry_policy.dart';
 import '../http/transport.dart';
 import '../models/results.dart';
+import 'auth_api.dart';
 import 'barcode_api.dart';
 import 'capabilities_api.dart';
+import 'diary_api.dart';
 import 'foods_api.dart';
 import 'image_api.dart';
 import 'label_api.dart';
@@ -51,7 +55,9 @@ final class TrackCoreClient {
         label = TrackCoreLabelApi(_transport),
         image = TrackCoreImageApi(_transport),
         nlp = TrackCoreNlpApi(_transport),
-        capabilities = TrackCoreCapabilitiesApi(_transport);
+        capabilities = TrackCoreCapabilitiesApi(_transport),
+        diary = TrackCoreDiaryApi(_transport),
+        auth = TrackCoreAuthApi(_transport);
 
   /// Builds a client from a **publishable** key (`tc_pk_…`).
   ///
@@ -210,6 +216,22 @@ final class TrackCoreClient {
   /// The capability catalogue: `capabilities.list()`.
   final TrackCoreCapabilitiesApi capabilities;
 
+  /// One end user's food log (T-096 … T-105).
+  ///
+  /// Every call needs an end user: [setUser] where a secret key is safe, or
+  /// [setSession] on a device. Without one the server answers
+  /// `403 user_scope_violation`.
+  final TrackCoreDiaryApi diary;
+
+  /// Minting end-user session tokens (T-126).
+  ///
+  /// **Server-side only.** It needs a secret key, which on a device means
+  /// `TrackCoreClient.serverSideSecret` — a constructor that will not compile
+  /// without acknowledging that the key must never ship in an app binary. A
+  /// publishable-key client cannot mint a token, by design: one that could
+  /// would be able to mint one for anybody.
+  final TrackCoreAuthApi auth;
+
   /// The revalidating response cache (SDK-O4).
   ///
   /// Exposed so a customer's UI can report its depth and so a "pull to refresh"
@@ -219,6 +241,93 @@ final class TrackCoreClient {
 
   /// Which environment this client's key belongs to (PF-K5).
   TrackCoreEnvironment get environment => _transport.apiKey.environment;
+
+  /// Sets the end-user session token this client carries (T-126).
+  ///
+  /// The device half of the credential. Minted by **your own backend** with
+  /// `auth.createSession` and a secret key, then handed here:
+  ///
+  /// ```dart
+  /// final client = TrackCoreClient.publishable(apiKey: publishableKey);
+  /// client.setSession(tokenFromYourBackend);
+  /// final day = await client.diary.day('2026-11-04');
+  /// ```
+  ///
+  /// The token already says who the end user is, so [setUser] is unnecessary
+  /// alongside it — and naming a *different* end user is
+  /// `403 user_scope_violation`.
+  ///
+  /// On `401 session_expired`, fetch a fresh token and call this again. The SDK
+  /// cannot refresh for you: it has no route to your backend, and a device that
+  /// could mint its own replacement would defeat the point.
+  void setSession(String sessionToken) {
+    _transport.sessionToken = sessionToken;
+  }
+
+  /// Clears the session token. The client is then scoped to no end user.
+  void clearSession() {
+    _transport.sessionToken = null;
+  }
+
+  /// The session token currently carried, or null.
+  String? get sessionToken => _transport.sessionToken;
+
+  /// Attributes every subsequent call to one of **your** end users.
+  ///
+  /// TrackCore does not want to own your user ids (D-012, DM-T3). Pass the id
+  /// you already have — a Firebase UID, a database row id, an email — and the
+  /// gateway creates its own `app_user` against it on first use, keyed
+  /// `unique (customer_id, external_id)`. Nothing else is needed to provision
+  /// a user: there is no "create user" call, and the id you pass is the only
+  /// one the API ever speaks back to you (PF-T3).
+  ///
+  /// ```dart
+  /// // wherever your app learns who is signed in
+  /// client.setUser(FirebaseAuth.instance.currentUser!.uid);
+  /// // …and at sign-out
+  /// client.clearUser();
+  /// ```
+  ///
+  /// This is a local assignment: **no network call**, nothing awaited. From
+  /// here on every request this client makes carries
+  /// `X-External-Id: <externalId>` — food reads, photo posts, the revalidating
+  /// `304` reads and the health probe alike, because the header is added in
+  /// the transport rather than per method. Calling it again switches user;
+  /// [clearUser] stops sending it at all.
+  ///
+  /// Throws [TrackCoreValidationException] with
+  /// [TrackCoreErrorCode.invalidRequest], without sending anything, when the
+  /// id is one the gateway would refuse: padded with whitespace, empty, over
+  /// 255 runes, or carrying anything outside printable ASCII. The message says
+  /// which. [TrackCoreExternalId] documents each rule and why the ASCII one is
+  /// this SDK's own; the short version is that a header value is written as
+  /// Latin-1, so a non-ASCII id would reach the server as different bytes and
+  /// provision a *different* end user. A refused id leaves the previous one in
+  /// place, so a bad call cannot silently sign your user out.
+  ///
+  /// The response [cache] is **not** cleared on a switch, and does not need to
+  /// be: everything this SDK caches is catalogue data, identical for every end
+  /// user. Nothing user-scoped is stored on the device at all.
+  void setUser(String externalId) => _transport.externalId = externalId;
+
+  /// Stops attributing calls to an end user — this is sign-out.
+  ///
+  /// After this the `X-External-Id` header is **absent**, not blank. The
+  /// gateway cannot tell those two apart — it reads an absent header and a
+  /// present-but-blank one as the same empty value, and both mean "provision
+  /// nobody" rather than being an error — so omitting it is simply the
+  /// unambiguous way to say so on the wire, and the form that stays correct if
+  /// the blank case is ever tightened. Safe to call when no user was ever set.
+  void clearUser() => _transport.externalId = null;
+
+  /// The end user calls are currently attributed to, or `null` when none is
+  /// set.
+  ///
+  /// Exactly the string passed to [setUser] — TrackCore's own `app_user` id is
+  /// internal and never leaves the server (PF-T3, DM-T2). Named for the thing
+  /// it holds, and named the same in the JavaScript and React Native SDKs
+  /// (SDK-C9).
+  String? get externalId => _transport.externalId;
 
   /// Reads the service's liveness probe.
   ///

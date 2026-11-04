@@ -8,7 +8,66 @@ it will not without a major bump (SDK-C11).
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+
+- `client.setUser(externalId)`, `client.clearUser()` and `client.externalId`
+  (T-047). Your own user id — a Firebase UID, a row id, an email — is sent as
+  `X-External-Id` on **every** subsequent request, and the gateway creates and
+  keys its `app_user` against it on first use (D-012, DM-T3). There is no
+  "create user" call and no TrackCore user id to store. `setUser` is a local
+  assignment: no network call, nothing to await. The same three members, with
+  the same semantics, are in the JavaScript and React Native SDKs (SDK-C9).
+- `TrackCoreExternalId`, the `external_id` rules as a reusable check, so a
+  sign-in form can validate a field without building a client, plus the four
+  refusal slugs as constants.
+- `TrackCoreValidationException.reason`, an optional stable slug naming *which*
+  rule a parameter broke when several rules share one `code`. Every existing
+  validation is unchanged and leaves it `null`.
+
+### Decisions worth knowing
+
+- **The header is added in the transport, not per API method.** Both request
+  paths — the `GET` one with its revalidation and retries, and the body
+  carrying `POST` one — build their headers from one place, so a method added
+  later cannot forget to attribute its call.
+- **With no user set the header is absent, not blank.** Absent and blank are
+  indistinguishable to the gateway — it reads both as the same empty value,
+  both mean "provision nobody", and neither is an error. The header is omitted
+  rather than emptied because that says "nobody" unambiguously at the wire, and
+  it is the form that stays correct if the blank case is ever tightened.
+- **`TrackCoreExternalId.headerName` is `X-External-Id`**, character for
+  character the constant the JavaScript and React Native SDKs export
+  (SDK-C9). The wire key is that name lower-cased, because
+  `TrackCoreRawRequest.headers` keys are lower-case by this SDK's contract;
+  the transport derives it from the constant rather than retyping it, so the
+  public name and the emitted header cannot drift apart.
+- **A padded id is refused, not trimmed.** `" alice"` and `"alice"` are two
+  different rows to a `unique (customer_id, external_id)` index, so trimming on
+  the caller's behalf would move an end user's whole history the day the stray
+  space stops being typed. This mirrors the gateway's own `validExternalID`.
+- **Length is counted in runes**, as the server counts code points.
+  `String.length` would read a 128-emoji id as 256 and refuse what the server
+  would have accepted.
+- **Printable ASCII only (`U+0020`–`U+007E`), which is stricter than the
+  gateway.** Dart writes header values as Latin-1: a rune above `0xFF` throws
+  inside the HTTP client, and `0x80`–`0xFF` reaches the server as different
+  bytes than the UTF-8 the caller meant, provisioning a *different* `app_user`
+  under a corrupted id. Refusing loudly at `setUser` beats corrupting quietly
+  in the database. Percent-encoding the header, with a matching decode on the
+  gateway, is the durable fix and is a contract change.
+- **All four refusals keep `code: invalid_request` and field `external_id`** —
+  the one row the gateway would answer with, so the SDK's exception agrees
+  with the server's envelope for the same input — and are told apart by
+  `reason`: `external_id_untrimmed`, `external_id_empty`,
+  `external_id_too_long`, `external_id_not_ascii`. The slugs are shared
+  verbatim with the JavaScript and React Native SDKs (SDK-C9). A `reason` is
+  not a contract error code and never maps onto one: these refusals never
+  reach the gateway, so the closed 37-row enumeration has no claim on them.
+  **Branch on `reason`, never on `message`** — message text is the thing most
+  likely to be reworded.
+- JavaScript has a fifth reason, `external_id_not_a_string`, for an untyped
+  caller passing a number. Dart has four: `setUser(String)` makes that case
+  unreachable at compile time, so its absence is parity and not a gap.
 
 ## [0.1.0] — 2026-10-27
 

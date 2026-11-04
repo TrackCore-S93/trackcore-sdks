@@ -49,6 +49,11 @@ The surface this SDK covers is everything the API serves today:
 | `client.capabilities.list()` | `GET /v1/capabilities` |
 | `client.health()` | `GET /healthz` |
 
+`client.setUser(externalId)`, `client.clearUser()` and `client.externalId`
+attach one of your end users to every call this client makes. They are local
+and call nothing themselves — see
+[Identifying your end users](#identifying-your-end-users).
+
 Barcode, NLP, vision, ingredients and the diary have no endpoint yet. They are
 absent from this SDK rather than present and throwing — a developer should learn
 a gap from autocomplete, not from a runtime error (D-004, D-015).
@@ -219,6 +224,76 @@ gateway would return, decided here so no credential leaves the device to be told
 it was the wrong shape. Keys are never printed: `TrackCoreApiKey.toString()` is
 `tc_sk_live_••••••••`, and the only way to the value is an explicit `reveal()`
 (PF-K8, SDK-C7). A non-`https` base URL is refused except on loopback.
+
+---
+
+## Identifying your end users
+
+TrackCore does not want to own your user ids. You keep yours; TrackCore keys
+its own `app_user` row against it, unique per customer (D-012, DM-T3):
+
+```dart
+client.setUser(FirebaseAuth.instance.currentUser!.uid); // at sign-in
+client.clearUser();                                     // at sign-out
+client.externalId;                                      // String?, null when none
+```
+
+`setUser` is a local assignment — **no network call, nothing to await**. From
+that point every request this client makes carries
+`X-External-Id: <externalId>`: food reads, photo posts, `If-None-Match`
+revalidations and the health probe alike, because the header is added in the
+transport and not per method. The end user is created on the gateway on first
+use; there is no "create user" call to make first.
+
+With no user set the header is **absent**, not blank. The gateway reads an
+absent `X-External-Id` as "attribute this to nobody", and a present-but-blank
+one means exactly the same thing to it — the two are indistinguishable on the
+Go side, and neither is an error. The header is omitted rather than emptied
+because that states "nobody" unambiguously at the wire, and it is the form that
+stays correct if the blank case is ever tightened into a refusal.
+
+An id is validated on the spot and a bad one throws
+`TrackCoreValidationException` (`invalid_request`, field `external_id`)
+**before any request is made**, so a mistyped id surfaces at the sign-in that
+set it rather than as a `400` three screens later. A refused id leaves the
+previous one in place.
+
+| An `external_id` must | `error.reason` | Why |
+|---|---|---|
+| already be trimmed — padding is refused, **not trimmed for you** | `external_id_untrimmed` | `" alice"` and `"alice"` are different rows to a unique index; trimming silently would move an end user's history the day the stray space stops being typed |
+| not be empty | `external_id_empty` | use `clearUser()` to stop sending one |
+| be 1–255 **runes** | `external_id_too_long` | the server counts Unicode code points, so the SDK does too — `String.length` would read a 128-emoji id as 256 |
+| be printable ASCII, `U+0020`–`U+007E` | `external_id_not_ascii` | **stricter than the gateway, on purpose.** Dart writes header values as Latin-1: a rune above `0xFF` throws inside the HTTP client, and `0x80`–`0xFF` reaches Go as different bytes than the UTF-8 you meant and provisions a *different* `app_user`. Refusing loudly beats corrupting quietly |
+
+All four carry `code: invalid_request` — the one row the gateway has for them,
+so the SDK's exception and the server's envelope agree — and tell you which
+rule fired through `reason`. **Branch on `reason`, never on the message.** The
+four slugs are the same strings the JavaScript and React Native SDKs use for
+the same refusals (SDK-C9), and `TrackCoreExternalId.reasonUntrimmed` and its
+three siblings are the constants for them:
+
+```dart
+try {
+  client.setUser(field.text);
+} on TrackCoreValidationException catch (error) {
+  hint = switch (error.reason) {
+    TrackCoreExternalId.reasonUntrimmed => 'Remove the spaces around it.',
+    TrackCoreExternalId.reasonNotAscii => 'Letters, digits and symbols only.',
+    _ => 'That is not a usable id.',
+  };
+}
+```
+
+Firebase UIDs, UUIDs, integer ids and ordinary email addresses are all inside
+that range. An id built from a person's name in a non-Latin script is not; the
+fix is percent-encoding the header with a matching decode on the gateway, which
+is a contract change and is not in this SDK. `TrackCoreExternalId.checked(id)`
+is the same decision, callable without a client, if you want to validate a
+sign-in form field before you get here.
+
+Switching user does not clear the response [cache](#caching-revalidation-only-and-no-offline-support):
+everything cached here is catalogue data, identical for every end user, and
+nothing user-scoped is stored on the device at all.
 
 ---
 

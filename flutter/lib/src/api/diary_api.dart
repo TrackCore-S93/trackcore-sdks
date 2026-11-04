@@ -1,0 +1,373 @@
+/// `GET|POST|PATCH|DELETE /v1/diary/*` — one end user's food log.
+library;
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import '../http/transport.dart';
+import '../json/tc_decimal.dart';
+import '../json/tc_json.dart';
+import '../models/diary.dart';
+
+
+/// The diary surface.
+///
+/// Reached through `TrackCoreClient.diary`; not constructed directly.
+///
+/// ## Every call here needs an end user
+///
+/// These routes read and write one person's personal data, so the gateway
+/// requires either a **secret key plus an end user** (`setUser`, for a client
+/// running on your own server) or a **publishable key plus a session token**
+/// (`setSession`, for a client on a device). Without one the server answers
+/// `403 user_scope_violation`.
+///
+/// Neither is passed per call, deliberately. An entry logged against the wrong
+/// end user is not an error anybody notices.
+///
+/// ## Dates are the end user's local dates
+///
+/// `date`, `from` and `to` are `YYYY-MM-DD` in the end user's own timezone, and
+/// the server matches them against the local date recorded when each entry was
+/// logged. A 23:50 entry in Europe/London belongs to that London day whatever
+/// the UTC date was (DM-D5). Formatting a `DateTime` through UTC is the mistake
+/// these `String` parameters exist to make awkward.
+///
+/// ## There is no scaling here
+///
+/// `SDK-C2` and `DM-N10` forbid client-side portion arithmetic, and the
+/// customer's own app demonstrated why. A portion change is
+/// [editPortion], which the server resolves from the stored snapshot.
+final class TrackCoreDiaryApi {
+  /// Wraps a transport. Created by `TrackCoreClient`.
+  const TrackCoreDiaryApi(this._transport);
+
+  final TrackCoreTransport _transport;
+
+  /// `GET /v1/diary/day` — one local day's consumed totals.
+  ///
+  /// A day with nothing logged is a `200` with every nutrient explicitly zero,
+  /// never a `404`: zero consumption is a fact about the day (DM-D4).
+  ///
+  /// Read [DailyNutrition.partialSum] before presenting a total as complete.
+  Future<DailyNutrition> day(String date, {String? timezone}) async {
+    final result = await _transport.get('/v1/diary/day', query: {
+      'date': date,
+      if (timezone != null) 'timezone': timezone,
+    });
+    return DailyNutrition.fromJson(result.body);
+  }
+
+  /// `GET /v1/diary/meals` — the day's meals, their foods and their own totals.
+  ///
+  /// The foods carry no food snapshot: a list of six foods does not need six
+  /// copies of a food. Each entry has the denormalised name, brand and serving
+  /// description, plus a `foodId` to fetch the rest with.
+  Future<DiaryMeals> meals(String date, {String? timezone}) async {
+    final result = await _transport.get('/v1/diary/meals', query: {
+      'date': date,
+      if (timezone != null) 'timezone': timezone,
+    });
+    return DiaryMeals.fromJson(result.body);
+  }
+
+  /// `GET /v1/diary/range` — one total per local day, inclusive at both ends.
+  ///
+  /// Days with nothing logged are present with zero totals, so a chart's gaps
+  /// are zeroes rather than missing points. The span is capped at 366 days.
+  Future<DiaryRange> range(String from, String to, {String? timezone}) async {
+    final result = await _transport.get('/v1/diary/range', query: {
+      'from': from,
+      'to': to,
+      if (timezone != null) 'timezone': timezone,
+    });
+    return DiaryRange.fromJson(result.body);
+  }
+
+  /// `POST /v1/diary/entries` — log a food, taking a full snapshot of it.
+  ///
+  /// The entry stores a complete copy of the food including every serving, so a
+  /// later change by the provider never rewrites history (P-002), and a portion
+  /// edit resolves from that copy with no further call.
+  ///
+  /// [consumedQuantity] is how many of the serving was eaten. It is **not** the
+  /// serving's own base quantity, which is how many the serving's nutrition
+  /// describes — merging the two is how the customer's own app arrived at
+  /// silent zero nutrition (P-004).
+  Future<LoggedFood> log({
+    required String externalId,
+    required String foodId,
+    required String selectedServingId,
+    required TcDecimal consumedQuantity,
+    required String eatenAt,
+    required String localDate,
+    required String timezone,
+    String? mealName,
+    String? mealId,
+    String? source,
+  }) async {
+    final result = await _transport.post(
+      '/v1/diary/entries',
+      contentType: 'application/json',
+      body: _json(<String, Object?>{
+        'external_id': externalId,
+        'food_id': foodId,
+        'selected_serving_id': selectedServingId,
+        'consumed_quantity': consumedQuantity,
+        'eaten_at': eatenAt,
+        'local_date': localDate,
+        'timezone': timezone,
+        if (mealName != null) 'meal_name': mealName,
+        if (mealId != null) 'meal_id': mealId,
+        if (source != null) 'source': source,
+      }),
+    );
+    return LoggedFood.fromJson(result.body);
+  }
+
+  /// `PATCH /v1/diary/entries/{id}` — change the portion.
+  ///
+  /// Resolved entirely from the stored snapshot: no provider call and no
+  /// refetch of the food, and the original snapshot is preserved (DM-L2,
+  /// DM-L4).
+  Future<LoggedFood> editPortion(
+    String entryId, {
+    TcDecimal? consumedQuantity,
+    String? selectedServingId,
+  }) async {
+    final result = await _transport.post(
+      '/v1/diary/entries/${Uri.encodeComponent(entryId)}',
+      method: 'PATCH',
+      contentType: 'application/json',
+      body: _json(<String, Object?>{
+        if (consumedQuantity != null) 'consumed_quantity': consumedQuantity,
+        if (selectedServingId != null) 'selected_serving_id': selectedServingId,
+      }),
+    );
+    return LoggedFood.fromJson(result.body);
+  }
+
+  /// `DELETE /v1/diary/entries/{id}` — remove one logged food.
+  Future<DeletionReceipt> deleteEntry(String entryId) async {
+    final result = await _transport.post(
+      '/v1/diary/entries/${Uri.encodeComponent(entryId)}',
+      method: 'DELETE',
+      contentType: 'application/json',
+      body: Uint8List(0),
+    );
+    return DeletionReceipt.fromJson(result.body);
+  }
+
+  /// `POST /v1/diary/entries/reorder` — set the display order within a meal.
+  ///
+  /// Every entry in the meal must be named. A partial order would leave two
+  /// entries claiming one position, and the day read would pick between them
+  /// arbitrarily.
+  Future<void> reorder({
+    required String mealId,
+    required List<String> entryIds,
+  }) async {
+    await _transport.post(
+      '/v1/diary/entries/reorder',
+      contentType: 'application/json',
+      body: _json(<String, Object?>{'meal_id': mealId, 'entry_ids': entryIds}),
+    );
+  }
+
+  /// `POST /v1/diary/meals` — create a meal.
+  ///
+  /// **Creating a meal in a minute that already has one merges into it** and
+  /// comes back with [DiaryMeal.merged] true, rather than a conflict (DM-M1). A
+  /// meal's identity is its minute, and the minute was already taken by the
+  /// thing you asked for.
+  Future<DiaryMeal> createMeal({
+    required String mealName,
+    required String eatenAt,
+    required String localDate,
+    required String timezone,
+    MealFlags? flags,
+  }) async {
+    final result = await _transport.post(
+      '/v1/diary/meals',
+      contentType: 'application/json',
+      body: _json(<String, Object?>{
+        'meal_name': mealName,
+        'eaten_at': eatenAt,
+        'local_date': localDate,
+        'timezone': timezone,
+        if (flags != null) 'flags': flags.toJson(),
+      }),
+    );
+    return DiaryMeal.fromJson(result.body);
+  }
+
+  /// `PATCH /v1/diary/meals/{id}` — rename, re-time or re-flag a meal.
+  ///
+  /// Re-timing needs [eatenAt], [localDate] and [timezone] together, and moves
+  /// the meal **not** the entries inside it: an entry carries its own date,
+  /// which is what keeps a 23:50 entry on the right local day.
+  Future<DiaryMeal> editMeal(
+    String mealId, {
+    String? mealName,
+    String? eatenAt,
+    String? localDate,
+    String? timezone,
+    MealFlags? flags,
+  }) async {
+    final result = await _transport.post(
+      '/v1/diary/meals/${Uri.encodeComponent(mealId)}',
+      method: 'PATCH',
+      contentType: 'application/json',
+      body: _json(<String, Object?>{
+        if (mealName != null) 'meal_name': mealName,
+        if (eatenAt != null) 'eaten_at': eatenAt,
+        if (localDate != null) 'local_date': localDate,
+        if (timezone != null) 'timezone': timezone,
+        if (flags != null) 'flags': flags.toJson(),
+      }),
+    );
+    return DiaryMeal.fromJson(result.body);
+  }
+
+  /// `DELETE /v1/diary/meals/{id}` — remove a meal and the entries in it.
+  Future<DeletionReceipt> deleteMeal(String mealId) async {
+    final result = await _transport.post(
+      '/v1/diary/meals/${Uri.encodeComponent(mealId)}',
+      method: 'DELETE',
+      contentType: 'application/json',
+      body: Uint8List(0),
+    );
+    return DeletionReceipt.fromJson(result.body);
+  }
+
+  /// `POST /v1/diary/meals/{id}/copy` — copy a meal onto other local days.
+  ///
+  /// The copies keep the **original's** snapshot, so copying last Tuesday's
+  /// breakfast gives last Tuesday's food rather than today's version of it.
+  Future<List<DiaryMeal>> copyMeal(
+    String mealId, {
+    required List<String> targetDates,
+    String? timezone,
+  }) async {
+    final result = await _transport.post(
+      '/v1/diary/meals/${Uri.encodeComponent(mealId)}/copy',
+      contentType: 'application/json',
+      body: _json(<String, Object?>{
+        'target_dates': targetDates,
+        if (timezone != null) 'timezone': timezone,
+      }),
+    );
+    return _mealsOf(result);
+  }
+
+  /// `POST /v1/diary/day/copy` — copy a whole local day onto others.
+  Future<List<DiaryMeal>> copyDay({
+    required String localDate,
+    required List<String> targetDates,
+    String? timezone,
+  }) async {
+    final result = await _transport.post(
+      '/v1/diary/day/copy',
+      contentType: 'application/json',
+      body: _json(<String, Object?>{
+        'local_date': localDate,
+        'target_dates': targetDates,
+        if (timezone != null) 'timezone': timezone,
+      }),
+    );
+    return _mealsOf(result);
+  }
+
+  /// `DELETE /v1/diary/day` — remove everything on one local day.
+  ///
+  /// Clearing an already-empty day reports zero removed, not a `404`: the end
+  /// state you asked for is the state it is in.
+  Future<DeletionReceipt> clearDay(String date) async {
+    final result = await _transport.post(
+      '/v1/diary/day',
+      method: 'DELETE',
+      contentType: 'application/json',
+      body: Uint8List(0),
+      query: {'date': date},
+    );
+    return DeletionReceipt.fromJson(result.body);
+  }
+
+  /// `GET /v1/diary/favourites` — the end user's starred foods.
+  ///
+  /// Each card carries enough to render a row without a second request (DM-FR1)
+  /// and may be stale; [DiaryCard.cardRefreshedAt] says how stale. Logging from
+  /// one refetches the food, so a stale card cannot put stale nutrition into a
+  /// diary (DM-FR2).
+  Future<DiaryCards> favourites({int? limit}) async {
+    final result = await _transport.get('/v1/diary/favourites', query: {
+      if (limit != null) 'limit': '$limit',
+    });
+    return DiaryCards.fromJson(result.body);
+  }
+
+  /// `POST /v1/diary/favourites/{food_id}` — star a food. Starring twice is fine.
+  Future<void> addFavourite(String foodId) async {
+    await _transport.post(
+      '/v1/diary/favourites/${Uri.encodeComponent(foodId)}',
+      contentType: 'application/json',
+      body: Uint8List(0),
+    );
+  }
+
+  /// `DELETE /v1/diary/favourites/{food_id}` — unstar a food.
+  Future<DeletionReceipt> removeFavourite(String foodId) async {
+    final result = await _transport.post(
+      '/v1/diary/favourites/${Uri.encodeComponent(foodId)}',
+      method: 'DELETE',
+      contentType: 'application/json',
+      body: Uint8List(0),
+    );
+    return DeletionReceipt.fromJson(result.body);
+  }
+
+  /// `GET /v1/diary/recents` — the foods logged most recently.
+  ///
+  /// Written by logging, not by a call of your own: there is no "add a recent".
+  /// De-duplicated by food with a use count, ordered by last use, capped at 50
+  /// with the least recently used evicted (DM-FR3).
+  Future<DiaryCards> recents({int? limit}) async {
+    final result = await _transport.get('/v1/diary/recents', query: {
+      if (limit != null) 'limit': '$limit',
+    });
+    return DiaryCards.fromJson(result.body);
+  }
+
+  /// `GET /v1/diary/foods/search` — search the end user's **own** foods.
+  ///
+  /// Deliberately not the provider search. Someone looking for their own
+  /// "Mum's lasagne" does not want two hundred lasagnes from the provider.
+  Future<Map<String, Object?>> searchOwnFoods(String query, {int? limit}) async {
+    final result = await _transport.get('/v1/diary/foods/search', query: {
+      'q': query,
+      if (limit != null) 'limit': '$limit',
+    });
+    return result.body;
+  }
+
+  /// Reads the `meals[]` of a copy response.
+  List<DiaryMeal> _mealsOf(TransportResult result) =>
+      ((result.body['meals'] as List<Object?>?) ?? const <Object?>[])
+          .whereType<Map<String, Object?>>()
+          .map(DiaryMeal.fromJson)
+          .toList(growable: false);
+}
+
+/// Encodes a request body with [TcJson], not `jsonEncode`.
+///
+/// This is not a style choice. `jsonEncode` has no idea what a [TcDecimal] is,
+/// so it reaches for `toEncodable`, and anything that returns a `String` from
+/// there is **quoted** on the wire: a quantity of `2.50` would leave this SDK
+/// as `"2.50"`.
+///
+/// That is the precise defect TrackCore exists to absorb from its upstream, and
+/// emitting it from TrackCore's own client would be worse than the provider
+/// doing it. `TcJson.encode` writes a decimal as a bare number literal and
+/// keeps the caller's scale: `2.50` stays `2.50`, unquoted.
+Uint8List _json(Map<String, Object?> body) =>
+    Uint8List.fromList(utf8.encode(TcJson.encode(body)));

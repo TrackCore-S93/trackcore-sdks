@@ -9,7 +9,7 @@ import '../models/results.dart';
 /// on `camera` ^0.12.2. This class has no `scan` method, because a method that
 /// exists only to throw is how a customer finds the gap in production.
 final class TrackCoreBarcodeApi {
-  /// Creates the barcode API over [transport].
+  /// Creates the barcode API over the client's transport.
   const TrackCoreBarcodeApi(this._transport);
 
   final TrackCoreTransport _transport;

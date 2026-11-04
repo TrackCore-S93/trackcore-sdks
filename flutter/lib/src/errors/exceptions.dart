@@ -210,6 +210,7 @@ final class TrackCoreValidationException extends TrackCoreException {
     super.message, {
     required this.code,
     this.field,
+    this.reason,
   });
 
   /// The contract row this would have been.
@@ -218,4 +219,24 @@ final class TrackCoreValidationException extends TrackCoreException {
   /// The parameter at fault. The *name* only — the rejected value is the
   /// caller's data and may be a credential (PF-K8), so it is never echoed.
   final String? field;
+
+  /// Which rule was broken, as a stable slug, when one parameter has several
+  /// rules that all map onto the same [code].
+  ///
+  /// `external_id` is the case this exists for: four distinct refusals
+  /// (`external_id_untrimmed`, `external_id_empty`, `external_id_too_long`,
+  /// `external_id_not_ascii`) that the gateway would all answer with the one
+  /// `invalid_request` row, so [code] cannot tell them apart and English
+  /// [message] text is no contract at all. The slugs are **the same strings
+  /// the JavaScript and React Native SDKs use** for the same refusals
+  /// (SDK-C9); see `TrackCoreExternalId`.
+  ///
+  /// This is **not** a contract error code and never maps onto one. It names a
+  /// client-side refusal that no request was ever made for, so the closed
+  /// 37-row enumeration has no slot for it and should not grow one.
+  ///
+  /// `null` wherever [code] alone already says everything — a query under two
+  /// characters is `query_too_short` and nothing more. Existing validations
+  /// were deliberately left that way rather than retrofitted.
+  final String? reason;
 }

@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import '../auth/api_key.dart';
+import '../auth/external_id.dart';
 import '../errors/error_code.dart';
 import '../errors/error_envelope.dart';
 import '../errors/exceptions.dart';
@@ -14,6 +15,17 @@ import '../json/tc_json_exception.dart';
 import 'etag_cache.dart';
 import 'http_adapter.dart';
 import 'retry_policy.dart';
+
+/// The end-user header as it goes on the wire, derived from the public name.
+///
+/// [TrackCoreExternalId.headerName] carries the canonical cross-SDK spelling,
+/// `X-External-Id`. `TrackCoreRawRequest.headers` keys are lower-case by
+/// contract, so the fold happens here — at the one boundary that requires it —
+/// and nowhere else. Derived rather than retyped so that the public constant
+/// and the emitted key cannot drift apart; `external_id_test.dart` asserts
+/// they are the same name ignoring case.
+final String _externalIdHeaderKey =
+    TrackCoreExternalId.headerName.toLowerCase();
 
 /// What a call cost and where it came from.
 ///
@@ -131,6 +143,81 @@ final class TrackCoreTransport {
   final Future<void> Function(Duration) _sleep;
   final DateTime Function() _clock;
 
+  String? _externalId;
+
+  /// The end user every request is attributed to, or `null` for none.
+  ///
+  /// Set through `TrackCoreClient.setUser`. It lives here, one level below
+  /// every API class, so that the header is added where requests are actually
+  /// built: an API class that had to remember to pass it would one day forget,
+  /// and a call that quietly reaches the gateway with nobody attached is
+  /// exactly the class of gap this SDK exists to remove (DM-T3, T-047).
+  String? get externalId => _externalId;
+
+  /// Validates and stores the id, or clears it when given `null`.
+  ///
+  /// Throws [TrackCoreValidationException] for an id the gateway would refuse;
+  /// see [TrackCoreExternalId] for the four rules and why the fourth one is
+  /// stricter than the server's. Nothing is sent: this is a local decision,
+  /// and a rejected id leaves the previous one in place.
+  set externalId(String? value) {
+    _externalId = value == null ? null : TrackCoreExternalId.checked(value);
+  }
+
+  /// The headers every request carries, whatever its method.
+  ///
+  /// The end-user header is **omitted entirely** when no user is set, rather
+  /// than sent empty. Not because a blank one would be refused — it would not.
+  /// `provisionUser` reads it with Go's `Header.Get`, which returns the empty
+  /// string for an absent header and for a present-but-blank one alike
+  /// (`net/textproto` having already stripped the padding), and both take the
+  /// same early return. Absent and blank are **indistinguishable to the
+  /// gateway** and both mean "provision nobody"; neither is an error. Only a
+  /// genuinely non-empty id the gateway refuses — a padded `a `, or one over
+  /// 255 code points — is a `400`.
+  ///
+  /// Omitting it is still the right call, and is the stricter of the two: it
+  /// states "nobody" unambiguously on the wire instead of relying on a blank
+  /// value being read as absent, and it stays correct if the blank case is
+  /// ever tightened into a refusal.
+  /// The end-user session token, or null when none is set.
+  String? get sessionToken => _sessionToken;
+
+  /// Sets or clears the session token. Null clears.
+  ///
+  /// A device carries two credentials: a publishable key saying which customer,
+  /// and this saying which end user. No validation beyond the prefix — the
+  /// token is opaque and only the server can say whether it is live, so
+  /// refusing one here on a guess would refuse a credential the server would
+  /// have accepted.
+  set sessionToken(String? value) {
+    if (value != null && !value.startsWith('tc_st_')) {
+      throw const TrackCoreValidationException(
+        'A session token starts with tc_st_. A tc_sk_ or tc_pk_ value is an '
+        'API key and belongs in the client factory, not here.',
+        code: TrackCoreErrorCode.invalidRequest,
+        field: 'session_token',
+      );
+    }
+    _sessionToken = value;
+  }
+
+  String? _sessionToken;
+
+  Map<String, String> _baseHeaders() {
+    final user = _externalId;
+    final session = _sessionToken;
+    return <String, String>{
+      'authorization': 'Bearer ${apiKey.reveal()}',
+      'accept': 'application/json',
+      'user-agent': userAgent,
+      if (user != null) _externalIdHeaderKey: user,
+      // The device half of the credential, written here beside the external id
+      // so that no API class can forget it.
+      if (session != null) 'x-trackcore-session': session,
+    };
+  }
+
   /// Performs a `GET` and returns its decoded body.
   ///
   /// [cacheable] turns on `If-None-Match` revalidation for this path. Only the
@@ -172,9 +259,7 @@ final class TrackCoreTransport {
     }
 
     final headers = <String, String>{
-      'authorization': 'Bearer ${apiKey.reveal()}',
-      'accept': 'application/json',
-      'user-agent': userAgent,
+      ..._baseHeaders(),
       if (cached != null) 'if-none-match': cached.etag,
     };
 
@@ -421,6 +506,15 @@ final class TrackCoreTransport {
     Map<String, String>? query,
     Duration? readTimeout,
     Duration? deadline,
+    /// The HTTP method. `POST` unless a caller says otherwise.
+    ///
+    /// Generalised rather than copied into a `patch` and a `delete`: this path
+    /// is a single attempt with no retry and no cache, and that is true of
+    /// every body-carrying or state-changing method for the same reason — a
+    /// replayed write is a second write unless the server was told it is a
+    /// replay (US-20's Idempotency-Key). Three copies of it would be three
+    /// places for that reasoning to drift.
+    String method = 'POST',
   }) async {
     var uri = baseUrl.replace(path: _joinPaths(baseUrl.path, path));
     if (query != null && query.isNotEmpty) {
@@ -429,15 +523,13 @@ final class TrackCoreTransport {
     final started = _clock();
     final until = started.add(deadline ?? retryPolicy.totalDeadline);
     final headers = <String, String>{
-      'authorization': 'Bearer ${apiKey.reveal()}',
-      'accept': 'application/json',
+      ..._baseHeaders(),
       'content-type': contentType,
-      'user-agent': userAgent,
     };
 
     try {
       final response = await adapter.send(TrackCoreRawRequest(
-        method: 'POST',
+        method: method,
         uri: uri,
         headers: headers,
         body: body,
@@ -463,7 +555,7 @@ final class TrackCoreTransport {
           );
         }
         final meta = TrackCoreResponseMeta(
-          method: 'POST',
+          method: method,
           path: path,
           statusCode: status,
           attempts: 1,
@@ -486,7 +578,7 @@ final class TrackCoreTransport {
         headers: response.headers,
       );
       onResponse?.call(TrackCoreResponseMeta(
-        method: 'POST',
+        method: method,
         path: path,
         statusCode: status,
         attempts: 1,
@@ -498,7 +590,7 @@ final class TrackCoreTransport {
       ));
       throw failure;
     } on TrackCoreAdapterException catch (error) {
-      _reportFailure(path, 1, started, method: 'POST');
+      _reportFailure(path, 1, started, method: method);
       throw TrackCoreTransportException(
         error.message,
         attempts: 1,

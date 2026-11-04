@@ -281,7 +281,7 @@ final class ProbeOk {
 /// `GET /v1/foods/barcode/{code}`.
 ///
 /// A miss is this object with [BarcodeStatus.notFound] and a null [food]. It
-/// is not an exception. [TrackCoreErrorCode.invalidBarcode] is the exception,
+/// is not an exception. The `invalid_barcode` error row is the exception,
 /// and it means the digits never reached a provider.
 final class BarcodeLookup {
   /// Creates a lookup result.

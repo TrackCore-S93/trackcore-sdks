@@ -26,8 +26,10 @@
 ///   (decided 2026-10-23). `ETag`/`304` revalidation is the only caching here.
 library;
 
+export 'src/api/auth_api.dart' show TrackCoreAuthApi;
 export 'src/api/barcode_api.dart' show TrackCoreBarcodeApi;
 export 'src/api/capabilities_api.dart' show TrackCoreCapabilitiesApi;
+export 'src/api/diary_api.dart' show TrackCoreDiaryApi;
 export 'src/api/foods_api.dart' show TrackCoreFoodsApi;
 export 'src/api/image_api.dart' show TrackCoreImageApi;
 export 'src/api/label_api.dart' show TrackCoreLabelApi;
@@ -41,6 +43,7 @@ export 'src/auth/api_key.dart'
         TrackCoreEnvironment,
         TrackCoreKeyKind,
         guardSecretKey;
+export 'src/auth/external_id.dart' show TrackCoreExternalId;
 export 'src/auth/runtime_surface.dart'
     show TrackCoreRuntimeSurface, currentRuntimeSurface;
 export 'src/errors/error_code.dart'
@@ -69,6 +72,20 @@ export 'src/http/transport.dart' show TrackCoreResponseMeta;
 export 'src/json/tc_decimal.dart' show TcDecimal;
 export 'src/json/tc_json.dart' show TcJson;
 export 'src/json/tc_json_exception.dart' show TcJsonException;
+export 'src/models/diary.dart'
+    show
+        DailyNutrition,
+        DeletionReceipt,
+        DiaryCard,
+        DiaryCards,
+        DiaryEntry,
+        DiaryMeal,
+        DiaryMeals,
+        DiaryRange,
+        DiaryRangeDay,
+        LoggedFood,
+        MealFlags,
+        SessionToken;
 export 'src/models/enums.dart'
     show
         CapabilityAvailability,
