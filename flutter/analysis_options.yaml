@@ -1,6 +1,16 @@
 include: package:lints/recommended.yaml
 
 analyzer:
+  # The Flutter example apps have their own pubspec and their own analysis.
+  # Analysed from here they resolve no Flutter types at all, so every widget is
+  # an undefined name — hundreds of findings that say nothing about this
+  # package. `flutter analyze` inside each app is what checks them, and
+  # `example/trackcore_example.dart` stays in scope because it is pure Dart
+  # over this SDK and is the one example this package's own lints should hold.
+  exclude:
+    - example/flutter_app/**
+    - example/feature_tour/**
+    - example/service_probe/**
   language:
     strict-casts: true
     strict-inference: true

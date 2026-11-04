@@ -79,6 +79,8 @@ final class DailyNutrition {
     required this.partialSum,
     required this.environment,
     this.goalSnapshotReason,
+    this.goalSnapshot,
+    this.remaining,
   });
 
   /// Reads one `GET /v1/diary/day`.
@@ -93,6 +95,8 @@ final class DailyNutrition {
         partialSum: json['partial_sum'] == true,
         environment: json['environment'] as String? ?? '',
         goalSnapshotReason: json['goal_snapshot_reason'] as String?,
+        goalSnapshot: json['goal_snapshot'] as Map<String, Object?>?,
+        remaining: json['remaining'] as Map<String, Object?>?,
       );
 
   /// The customer's own id for the end user, echoed back (DM-T2).
@@ -115,6 +119,22 @@ final class DailyNutrition {
 
   /// `test` or `live` (PF-K5).
   final String environment;
+
+  /// The goal in force on this date, or null when none is.
+  ///
+  /// Carries the target nutrients plus `formula_version` and `effective_from`,
+  /// so a client can tell a goal the end user typed from one a formula
+  /// produced (DM-D2). Never `{}` and never back-dated: changing a goal applies
+  /// from today forward only (DM-D1).
+  final Map<String, Object?>? goalSnapshot;
+
+  /// The goal minus what was consumed, or null when there is no goal.
+  ///
+  /// A nutrient the goal does not name is **absent** rather than zero — zero
+  /// would claim the end user has none of a target they never set. A nutrient
+  /// whose consumption is unknown is null: subtracting an unknown leaves an
+  /// unknown. Negative values are kept, because going over a target is a fact.
+  final Map<String, Object?>? remaining;
 
   /// Why there is no goal. `no_goal_in_force` until goals are settable.
   ///
@@ -384,6 +404,46 @@ final class DiaryMeals {
 
   /// The day's meals, in the order they were eaten.
   final List<DiaryMeal> meals;
+
+  /// `test` or `live`.
+  final String environment;
+}
+
+/// A stored daily target set.
+final class DiaryGoal {
+  /// Creates a goal.
+  const DiaryGoal({
+    required this.externalId,
+    required this.effectiveFrom,
+    required this.targets,
+    required this.formulaVersion,
+    required this.environment,
+  });
+
+  /// Reads one `PUT` or `GET /v1/diary/goal`.
+  factory DiaryGoal.fromJson(Map<String, Object?> json) => DiaryGoal(
+        externalId: json['external_id'] as String? ?? '',
+        effectiveFrom: json['effective_from'] as String? ?? '',
+        targets: NutritionDocument.fromJson(
+          (json['targets'] as Map<String, Object?>?) ?? const <String, Object?>{},
+        ),
+        formulaVersion: json['formula_version'] as String? ?? '',
+        environment: json['environment'] as String? ?? '',
+      );
+
+  /// The end user.
+  final String externalId;
+
+  /// The local day this goal started applying. Never earlier than the day it
+  /// was set: there is no way to back-date one (DM-D1).
+  final String effectiveFrom;
+
+  /// The targets themselves.
+  final NutritionDocument targets;
+
+  /// Where the numbers came from. `user_customised` when the customer chose
+  /// them, otherwise the version of the formula that produced them (DM-D2).
+  final String formulaVersion;
 
   /// `test` or `live`.
   final String environment;

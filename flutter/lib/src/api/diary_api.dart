@@ -350,6 +350,53 @@ final class TrackCoreDiaryApi {
     return result.body;
   }
 
+  /// `PUT /v1/diary/goal` — set the end user's daily targets.
+  ///
+  /// **Applies from today forward only** (DM-D1). The effective date is today
+  /// in [timezone], computed by the server, and there is no parameter that
+  /// back-dates a goal — so setting one can never rewrite what a past day
+  /// reports.
+  ///
+  /// [targets] is a nutrition map in the wire form, with [TcDecimal] values:
+  /// `{'energy': {'value': TcDecimal.parse('2200'), 'unit': 'kcal'}}`.
+  ///
+  /// TrackCore does not compute these for you. BMR and TDEE it can compute
+  /// (see `nutrition.calculate`); the deficit, the macro split and the calorie
+  /// floor are an open product question and not TrackCore's to invent, so the
+  /// numbers here are the customer's own. [formulaVersion] records where they
+  /// came from and defaults to `user_customised`.
+  Future<DiaryGoal> setGoal({
+    required Map<String, Object?> targets,
+    String? timezone,
+    String? formulaVersion,
+  }) async {
+    final result = await _transport.post(
+      '/v1/diary/goal',
+      method: 'PUT',
+      contentType: 'application/json',
+      body: _json(<String, Object?>{
+        'targets': targets,
+        if (timezone != null) 'timezone': timezone,
+        if (formulaVersion != null) 'formula_version': formulaVersion,
+      }),
+    );
+    return DiaryGoal.fromJson(result.body);
+  }
+
+  /// `GET /v1/diary/goal?date=` — the goal as it stood on a local date.
+  ///
+  /// The newest goal effective at or before that day. A day before the end user
+  /// ever set one throws a `TrackCoreApiException` with `resource_not_found` —
+  /// the caller asked for a goal, and there is none. `diary.day` reports the
+  /// same situation differently, as an explicit null with a reason, because
+  /// there it is a fact about the day (DM-D4).
+  Future<DiaryGoal> goal({String? date}) async {
+    final result = await _transport.get('/v1/diary/goal', query: {
+      if (date != null) 'date': date,
+    });
+    return DiaryGoal.fromJson(result.body);
+  }
+
   /// Reads the `meals[]` of a copy response.
   List<DiaryMeal> _mealsOf(TransportResult result) =>
       ((result.body['meals'] as List<Object?>?) ?? const <Object?>[])

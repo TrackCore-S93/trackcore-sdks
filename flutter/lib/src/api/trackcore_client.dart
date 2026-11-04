@@ -20,6 +20,8 @@ import 'foods_api.dart';
 import 'image_api.dart';
 import 'label_api.dart';
 import 'nlp_api.dart';
+import 'nutrition_api.dart';
+import 'ownfood_api.dart';
 
 /// This package's version. Sent in the `User-Agent`.
 const String trackCoreSdkVersion = '0.1.0';
@@ -57,7 +59,9 @@ final class TrackCoreClient {
         nlp = TrackCoreNlpApi(_transport),
         capabilities = TrackCoreCapabilitiesApi(_transport),
         diary = TrackCoreDiaryApi(_transport),
-        auth = TrackCoreAuthApi(_transport);
+        auth = TrackCoreAuthApi(_transport),
+        ownFoods = TrackCoreOwnFoodApi(_transport),
+        nutrition = TrackCoreNutritionApi(_transport);
 
   /// Builds a client from a **publishable** key (`tc_pk_…`).
   ///
@@ -222,6 +226,20 @@ final class TrackCoreClient {
   /// [setSession] on a device. Without one the server answers
   /// `403 user_scope_violation`.
   final TrackCoreDiaryApi diary;
+
+  /// The end user's own custom foods and recipes.
+  ///
+  /// A custom food is an ordinary food: it comes back in the same shape as a
+  /// provider one and [foods] resolves it by id (DM-F6), so it is loggable
+  /// through [diary] exactly like anything else.
+  final TrackCoreOwnFoodApi ownFoods;
+
+  /// BMR and TDEE (T-102).
+  ///
+  /// Returns real energy-expenditure figures; the daily targets themselves are
+  /// an open product question and come back null. Set a target with
+  /// `diary.setGoal`.
+  final TrackCoreNutritionApi nutrition;
 
   /// Minting end-user session tokens (T-126).
   ///
