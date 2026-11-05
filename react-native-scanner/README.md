@@ -17,7 +17,22 @@ A miss from the server is a result. A missing declaration is
 `camera_permission_missing`. A denial is `camera_permission_denied`, and
 `canReprompt` says whether the OS will ask again.
 
-## iOS
+## Installation
+
+The package is consumed from its git repository; it is not on the npm registry.
+
+```sh
+npm install github:TrackCore-S93/trackcore-sdk-react-native#main
+npm install github:TrackCore-S93/trackcore-sdk-react-native-scanner#main
+npm install react-native-camera-kit
+```
+
+`@trackcore/react-native` and `react-native-camera-kit` are peer dependencies.
+The core is marked optional only so that npm does not look for it on the
+registry, where it is not published; install it from git first, as above.
+The camera is native code, so adding it needs a development build (it does not
+run in Expo Go). The package ships TypeScript source, which Metro compiles.
+
 
 ```xml
 <key>NSCameraUsageDescription</key>
