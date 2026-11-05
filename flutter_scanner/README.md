@@ -17,6 +17,20 @@ TrackCoreBarcodeScanner(session: session);
 A miss from the server is a result. A missing declaration or a denial fails
 the session with `camera_permission_missing` or `camera_permission_denied`.
 
+## Installation
+
+```yaml
+dependencies:
+  trackcore_scanner:
+    git:
+      url: https://github.com/TrackCore-S93/trackcore-sdk-flutter.git
+      path: flutter_scanner
+```
+
+The core `trackcore` package comes with it. If the app also lists `trackcore`
+directly, use the same `git:` block with `path: flutter` and the same `ref`
+(or no `ref` on both).
+
 ## iOS
 
 `camera` asks for both keys. This scanner does not record audio (`enableAudio`

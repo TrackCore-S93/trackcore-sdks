@@ -91,3 +91,9 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# trackcore_scanner declares the core as a git dependency; inside this
+# repository the core is the local package two levels up.
+dependency_overrides:
+  trackcore:
+    path: ../..

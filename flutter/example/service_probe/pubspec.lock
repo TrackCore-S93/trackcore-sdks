@@ -438,7 +438,7 @@ packages:
     source: hosted
     version: "0.7.12"
   trackcore:
-    dependency: transitive
+    dependency: "direct overridden"
     description:
       path: "../.."
       relative: true

@@ -5,8 +5,8 @@ description: >-
   from the gallery, then send it through the core SDK. The core SDK does not
   depend on this package, so an app that never reads a label links no picker.
 version: 0.1.0
-repository: https://github.com/TrackCore-S93/track-core
-issue_tracker: https://github.com/TrackCore-S93/track-core/issues
+repository: https://github.com/TrackCore-S93/trackcore-sdk-flutter
+issue_tracker: https://github.com/TrackCore-S93/trackcore-sdk-flutter/issues
 
 environment:
   sdk: ^3.12.0
@@ -16,10 +16,23 @@ dependencies:
   flutter:
     sdk: flutter
   image_picker: ^1.1.2
+  # Declared as a git dependency so that an app installing this package from
+  # git resolves the same `trackcore` as one it lists directly. A bare
+  # `path: ../flutter` would be pinned by pub to this repository's commit and
+  # conflict with the app's own `trackcore` git dependency at HEAD.
   trackcore:
-    path: ../flutter
+    git:
+      url: https://github.com/TrackCore-S93/trackcore-sdk-flutter.git
+      path: flutter
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   lints: ^6.0.0
+
+# Inside this repository the core is the sibling directory, not the git
+# checkout. Overrides apply only when this package is the root, so an app
+# depending on this package never sees them.
+dependency_overrides:
+  trackcore:
+    path: ../flutter

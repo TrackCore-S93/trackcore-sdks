@@ -4,8 +4,8 @@ description: >-
   nutrition API, with exact decimal nutrient values and a closed error
   enumeration.
 version: 0.1.0
-repository: https://github.com/TrackCore-S93/track-core
-issue_tracker: https://github.com/TrackCore-S93/track-core/issues
+repository: https://github.com/TrackCore-S93/trackcore-sdk-flutter
+issue_tracker: https://github.com/TrackCore-S93/trackcore-sdk-flutter/issues
 documentation: https://docs.trackcore.dev
 
 environment:

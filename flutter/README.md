@@ -32,6 +32,25 @@ works with no server, no key and no network. A one-screen Flutter app is in
 
 ---
 
+## Installation
+
+The package is consumed from its git repository:
+
+```yaml
+dependencies:
+  trackcore:
+    git:
+      url: https://github.com/TrackCore-S93/trackcore-sdk-flutter.git
+      path: flutter
+```
+
+Pin a release with `ref: v0.1.0` (a tag or commit). The optional device
+packages live in the same repository under `flutter_scanner` (barcode camera)
+and `flutter_label` (label photo); use the same `git:` block with that `path`,
+and the same `ref` on every TrackCore entry so they resolve to one core.
+
+---
+
 ## Status
 
 Core only. The native sub-packages are separate tasks and separate packages:
