@@ -19,17 +19,20 @@ A miss from the server is a result. A missing declaration is
 
 ## Installation
 
-The package is consumed from its git repository; it is not on the npm registry.
+The package is not on the npm registry. The core is installed from the built
+tarball on its release; this package has no build step and is installed from
+its git repository (npm, Bun, pnpm and yarn all do that):
 
 ```sh
-npm install github:TrackCore-S93/trackcore-sdk-react-native#main
+npm install https://github.com/TrackCore-S93/trackcore-sdk-react-native/releases/download/v0.1.0/trackcore-react-native-0.1.0.tgz
 npm install github:TrackCore-S93/trackcore-sdk-react-native-scanner#main
 npm install react-native-camera-kit
 ```
 
 `@trackcore/react-native` and `react-native-camera-kit` are peer dependencies.
 The core is marked optional only so that npm does not look for it on the
-registry, where it is not published; install it from git first, as above.
+registry, where it is not published; install it from its release first, as
+above.
 The camera is native code, so adding it needs a development build (it does not
 run in Expo Go). The package ships TypeScript source, which Metro compiles.
 
