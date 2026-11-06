@@ -13,6 +13,7 @@ import '../http/retry_policy.dart';
 import '../http/transport.dart';
 import '../models/results.dart';
 import 'auth_api.dart';
+import 'users_api.dart';
 import 'barcode_api.dart';
 import 'capabilities_api.dart';
 import 'diary_api.dart';
@@ -60,6 +61,7 @@ final class TrackCoreClient {
         capabilities = TrackCoreCapabilitiesApi(_transport),
         diary = TrackCoreDiaryApi(_transport),
         auth = TrackCoreAuthApi(_transport),
+        users = TrackCoreUsersApi(_transport),
         ownFoods = TrackCoreOwnFoodApi(_transport),
         nutrition = TrackCoreNutritionApi(_transport);
 
@@ -249,6 +251,13 @@ final class TrackCoreClient {
   /// publishable-key client cannot mint a token, by design: one that could
   /// would be able to mint one for anybody.
   final TrackCoreAuthApi auth;
+
+  /// Erasing an end user (PF-T5).
+  ///
+  /// **Server-side only.** It needs a secret key, so it belongs in the code
+  /// path that handles "delete my account". Every row TrackCore holds for that
+  /// person goes, and the receipt counts them per table.
+  final TrackCoreUsersApi users;
 
   /// The revalidating response cache (SDK-O4).
   ///

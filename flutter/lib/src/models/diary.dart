@@ -727,6 +727,67 @@ final class SessionToken {
   final String tokenType;
 }
 
+/// What `DELETE /v1/users/{external_id}` returns (PF-T5): rows removed per
+/// table, every table in the server's erasure registry present, zero included.
+///
+/// [replayed] is true when this is an earlier erasure's receipt, returned
+/// because the end user no longer exists; [requestId] is then the original
+/// request's.
+final class ErasureReceipt {
+  /// Creates a receipt.
+  const ErasureReceipt({
+    required this.externalId,
+    required this.status,
+    required this.requestedAt,
+    required this.completedAt,
+    required this.deleted,
+    required this.replayed,
+    required this.requestId,
+    required this.environment,
+  });
+
+  /// Reads one `DELETE /v1/users/{external_id}`.
+  factory ErasureReceipt.fromJson(Map<String, Object?> json) => ErasureReceipt(
+        externalId: json['external_id'] as String? ?? '',
+        status: json['status'] as String? ?? '',
+        requestedAt: json['requested_at'] as String? ?? '',
+        completedAt: json['completed_at'] as String? ?? '',
+        deleted: {
+          for (final entry
+              in ((json['deleted'] as Map<String, Object?>?) ?? const {}).entries)
+            entry.key: _asInt(entry.value),
+        },
+        replayed: json['replayed'] == true,
+        requestId: json['request_id'] as String? ?? '',
+        environment: json['environment'] as String? ?? '',
+      );
+
+  /// The end user, as you named them.
+  final String externalId;
+
+  /// `completed`.
+  final String status;
+
+  /// When the erasure was requested, RFC 3339.
+  final String requestedAt;
+
+  /// When it finished, RFC 3339.
+  final String completedAt;
+
+  /// Table name to rows removed. The key set is the server's registry, not a
+  /// fixed list, so it grows when a table is added.
+  final Map<String, int> deleted;
+
+  /// Whether this is an earlier erasure's receipt.
+  final bool replayed;
+
+  /// The request this receipt was produced by.
+  final String requestId;
+
+  /// `test` or `live`.
+  final String environment;
+}
+
 /// Reads a counter.
 ///
 /// The parser hands every number back as a [TcDecimal], uniformly, because

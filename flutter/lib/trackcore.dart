@@ -37,6 +37,7 @@ export 'src/api/nlp_api.dart' show TrackCoreNlpApi;
 export 'src/api/nutrition_api.dart' show TrackCoreNutritionApi;
 export 'src/api/ownfood_api.dart'
     show CustomServing, RecipeIngredient, TrackCoreOwnFoodApi;
+export 'src/api/users_api.dart' show TrackCoreUsersApi;
 export 'src/api/trackcore_client.dart'
     show TrackCoreClient, defaultTrackCoreBaseUrl, trackCoreSdkVersion;
 export 'src/auth/api_key.dart'
@@ -79,6 +80,7 @@ export 'src/models/diary.dart'
     show
         DailyNutrition,
         DeletionReceipt,
+        ErasureReceipt,
         DiaryCard,
         DiaryCards,
         DiaryEntry,

@@ -314,6 +314,29 @@ Switching user does not clear the response [cache](#caching-revalidation-only-an
 everything cached here is catalogue data, identical for every end user, and
 nothing user-scoped is stored on the device at all.
 
+### Deleting an end user
+
+When one of your users deletes their account, delete their TrackCore data too.
+This is a **server-side** call — it needs the secret key, so it is reachable
+only from `TrackCoreClient.serverSideSecret` — and belongs next to whatever
+already handles account deletion in your backend:
+
+```dart
+final receipt = await server.users.delete(uid);
+receipt.deleted;   // {diary_entry: 1842, meal: 611, app_user: 1, health_record: 0, …}
+receipt.replayed;  // true when this id was already erased: the original receipt comes back
+```
+
+Everything TrackCore holds for that id goes in one transaction — diary entries
+and snapshots, meals, days, goals, favourites, recents, custom foods and
+recipes, sessions, health data, and the user record itself — and the receipt
+counts the rows per table, every table in the server's erasure registry listed,
+zero included. It is idempotent: a second call returns the original receipt
+rather than a second all-zero one. An id your account has never named is
+`404 user_not_found`, the only route that returns that code. The id goes in
+the path, not in `X-External-Id`, so the call does not depend on `setUser`.
+This is the GDPR erasure; `diary.deleteEntry` is "I did not eat that".
+
 ---
 
 ## Errors
