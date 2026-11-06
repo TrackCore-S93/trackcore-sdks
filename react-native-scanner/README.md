@@ -21,7 +21,9 @@ A miss from the server is a result. A missing declaration is
 
 The package is not on the npm registry. The core is installed from the built
 tarball on its release; this package has no build step and is installed from
-its git repository (npm, Bun, pnpm and yarn all do that):
+its git repository. Shown with npm; `bun add`, `pnpm add` and `yarn add` take
+the same arguments, except that yarn 2 and later want the package name in
+front of the tarball URL (`@trackcore/react-native@https://…`):
 
 ```sh
 npm install https://github.com/TrackCore-S93/trackcore-sdk-react-native/releases/download/v0.1.0/trackcore-react-native-0.1.0.tgz
