@@ -365,10 +365,16 @@ final class TrackCoreDiaryApi {
   /// floor are an open product question and not TrackCore's to invent, so the
   /// numbers here are the customer's own. [formulaVersion] records where they
   /// came from and defaults to `user_customised`.
+  ///
+  /// [waterMl] and [steps] are the day's targets that are not nutrients.
+  /// Omitted means this version sets none, which clears an earlier one from
+  /// today forward; earlier days keep theirs.
   Future<DiaryGoal> setGoal({
     required Map<String, Object?> targets,
     String? timezone,
     String? formulaVersion,
+    int? waterMl,
+    int? steps,
   }) async {
     final result = await _transport.post(
       '/v1/diary/goal',
@@ -378,6 +384,8 @@ final class TrackCoreDiaryApi {
         'targets': targets,
         if (timezone != null) 'timezone': timezone,
         if (formulaVersion != null) 'formula_version': formulaVersion,
+        if (waterMl != null) 'water_ml': waterMl,
+        if (steps != null) 'steps': steps,
       }),
     );
     return DiaryGoal.fromJson(result.body);

@@ -13,19 +13,21 @@ import '../http/retry_policy.dart';
 import '../http/transport.dart';
 import '../models/results.dart';
 import 'auth_api.dart';
-import 'users_api.dart';
 import 'barcode_api.dart';
 import 'capabilities_api.dart';
 import 'diary_api.dart';
 import 'foods_api.dart';
+import 'health_api.dart';
 import 'image_api.dart';
 import 'label_api.dart';
 import 'nlp_api.dart';
 import 'nutrition_api.dart';
 import 'ownfood_api.dart';
+import 'profile_api.dart';
+import 'users_api.dart';
 
 /// This package's version. Sent in the `User-Agent`.
-const String trackCoreSdkVersion = '0.1.0';
+const String trackCoreSdkVersion = '0.2.0';
 
 /// The default API root.
 final Uri defaultTrackCoreBaseUrl = Uri.parse('https://api.trackcore.dev');
@@ -63,7 +65,9 @@ final class TrackCoreClient {
         auth = TrackCoreAuthApi(_transport),
         users = TrackCoreUsersApi(_transport),
         ownFoods = TrackCoreOwnFoodApi(_transport),
-        nutrition = TrackCoreNutritionApi(_transport);
+        nutrition = TrackCoreNutritionApi(_transport),
+        profile = TrackCoreProfileApi(_transport),
+        healthData = TrackCoreHealthApi(_transport);
 
   /// Builds a client from a **publishable** key (`tc_pk_…`).
   ///
@@ -239,9 +243,20 @@ final class TrackCoreClient {
   /// BMR and TDEE (T-102).
   ///
   /// Returns real energy-expenditure figures; the daily targets themselves are
-  /// an open product question and come back null. Set a target with
+  /// the customer's own numbers and come back null. Set them with
   /// `diary.setGoal`.
   final TrackCoreNutritionApi nutrition;
+
+  /// The end user's nutrition profile: sex, date of birth, height, activity
+  /// level, goal direction and target weight. Needs an end user, like [diary].
+  final TrackCoreProfileApi profile;
+
+  /// Weight, water, steps and the other health values, encrypted at rest.
+  ///
+  /// Needs an end user, the `health.sync` entitlement and a Data Processing
+  /// Agreement on file. Reads no platform health store: pass values the app
+  /// already has. Named apart from [health], the liveness probe.
+  final TrackCoreHealthApi healthData;
 
   /// Minting end-user session tokens (T-126).
   ///

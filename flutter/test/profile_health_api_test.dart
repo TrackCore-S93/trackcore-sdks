@@ -1,0 +1,202 @@
+/// The profile, goals with water and steps, and health values (0019).
+library;
+
+import 'dart:convert';
+
+import 'package:test/test.dart';
+import 'package:trackcore/trackcore.dart';
+
+import 'support/fixtures.dart';
+
+const _profile = '''
+{"external_id":"user_123","sex":"female","date_of_birth":"1990-11-12","age":35,"height_cm":170.3,
+ "activity_level":"moderate","goal_kind":"lose","target_weight_kg":65.0,
+ "current_weight_kg":{"value":72.4,"unit":"kg","measured_on":"2026-11-10"},
+ "updated_at":"2026-11-11T09:00:00Z","environment":"live"}''';
+
+const _goal = '''
+{"external_id":"user_123","effective_from":"2026-11-11",
+ "targets":{"energy":{"value":2200,"unit":"kcal"},"protein":{"value":120.5,"unit":"g"}},
+ "formula_version":"user_customised","inputs":null,"water_ml":2000,"steps":8000,"environment":"live"}''';
+
+const _day = '''
+{"app_user":"user_123","local_date":"2026-11-11","timezone":"Europe/London","entries":0,"consumed":{},
+ "goal_snapshot":null,"goal_snapshot_reason":"no_goal_in_force","remaining":null,"partial_sum":false,
+ "water":{"recorded":750,"target":2000,"remaining":1250,"unit":"ml"},
+ "steps":{"recorded":null,"target":8000,"remaining":8000,"unit":"count"},
+ "weight_kg":{"value":82.4,"unit":"kg","measured_on":"2026-11-09"},"environment":"live"}''';
+
+const _upload = '''
+{"external_id":"user_123","accepted":2,"duplicates_ignored":1,"rejected":1,
+ "rejections":[{"index":3,"code":"out_of_range","parameter":"value"}],
+ "sync_cursor":{"water":"2026-11-11T13:00:00Z"},"replayed":false,"environment":"live"}''';
+
+void main() {
+  (TrackCoreClient, FakeAdapter) device(List<Object> replies) {
+    final adapter = FakeAdapter(replies);
+    final c = TrackCoreClient.publishable(
+      publishableKey: testPublishableKey,
+      httpAdapter: adapter,
+      retryPolicy: TrackCoreRetryPolicy.none(),
+    );
+    addTearDown(c.close);
+    return (c, adapter);
+  }
+
+  Map<String, Object?> sentJson(FakeAdapter adapter) =>
+      jsonDecode(utf8.decode(adapter.sent.single.body!)) as Map<String, Object?>;
+
+  group('profile', () {
+    test('set sends only what was passed, null to clear, and keeps the decimals', () async {
+      final (c, adapter) = device([FakeReply.json(200, _profile)]);
+      final profile = await c.profile.set(
+        sex: 'female',
+        heightCm: TcDecimal.parse('170.3'),
+        targetWeightKg: null,
+      );
+      expect(adapter.sent.single.method, 'PUT');
+      expect(adapter.sent.single.uri.path, '/v1/profile');
+      final body = sentJson(adapter);
+      expect(body.keys, unorderedEquals(['sex', 'height_cm', 'target_weight_kg']));
+      expect(body['height_cm'], 170.3);
+      expect(body['target_weight_kg'], isNull);
+      expect(body.containsKey('date_of_birth'), isFalse);
+
+      expect(profile.age, 35);
+      expect(profile.heightCm.toString(), '170.3');
+      expect(profile.targetWeightKg.toString(), '65.0');
+      expect(profile.currentWeightKg!.value.toString(), '72.4');
+      expect(profile.currentWeightKg!.measuredOn, '2026-11-10');
+      expect(profile.updatedAt, '2026-11-11T09:00:00Z');
+    });
+
+    test('get asks with the zone that decides today', () async {
+      final (c, adapter) = device([FakeReply.json(200, _profile.replaceFirst('"age":35', '"age":null'))]);
+      final profile = await c.profile.get(timezone: 'Asia/Karachi');
+      expect(adapter.sent.single.uri.path, '/v1/profile');
+      expect(adapter.sent.single.uri.queryParameters['timezone'], 'Asia/Karachi');
+      expect(profile.age, isNull);
+    });
+
+    test('a height that is not a TcDecimal is refused before sending', () async {
+      final (c, adapter) = device([FakeReply.json(200, _profile)]);
+      expect(() => c.profile.set(heightCm: 170), throwsArgumentError);
+      expect(adapter.sent, isEmpty);
+    });
+  });
+
+  group('goals', () {
+    test('setGoal sends water and step targets beside the nutrients', () async {
+      final (c, adapter) = device([FakeReply.json(200, _goal)]);
+      final goal = await c.diary.setGoal(
+        targets: {
+          'energy': {'value': TcDecimal.parse('2200'), 'unit': 'kcal'},
+        },
+        timezone: 'Europe/London',
+        waterMl: 2000,
+        steps: 8000,
+      );
+      final body = sentJson(adapter);
+      expect(body['water_ml'], 2000);
+      expect(body['steps'], 8000);
+      expect(goal.waterMl, 2000);
+      expect(goal.steps, 8000);
+      expect(goal.targets['protein']!.value.toString(), '120.5');
+    });
+
+    test('a goal without them reads null, not zero', () async {
+      final (c, _) = device([
+        FakeReply.json(200, _goal.replaceFirst('"water_ml":2000,"steps":8000', '"water_ml":null,"steps":null')),
+      ]);
+      final goal = await c.diary.goal(date: '2026-11-01');
+      expect(goal.waterMl, isNull);
+      expect(goal.steps, isNull);
+    });
+  });
+
+  test('the day keeps the target an int and the recorded total a TcDecimal', () async {
+    final (c, _) = device([FakeReply.json(200, _day)]);
+    final day = await c.diary.day('2026-11-11');
+    expect(day.water.target, 2000);
+    expect(day.water.recorded.toString(), '750');
+    expect(day.water.remaining.toString(), '1250');
+    expect(day.water.unit, 'ml');
+    expect(day.steps.recorded, isNull);
+    expect(day.steps.target, 8000);
+    expect(day.weightKg!.value.toString(), '82.4');
+    expect(day.weightKg!.measuredOn, '2026-11-09');
+  });
+
+  group('healthData', () {
+    test('log sends a batch of one with the app platform', () async {
+      final (c, adapter) = device([FakeReply.json(200, _upload)]);
+      final result = await c.healthData.log(
+        [HealthRecordInput(type: 'water', value: TcDecimal.parse('250'), startAt: '2026-11-11T08:00:00Z')],
+        timezone: 'Europe/London',
+      );
+      expect(adapter.sent.single.method, 'POST');
+      expect(adapter.sent.single.uri.path, '/v1/health/records');
+      final body = sentJson(adapter);
+      expect(body['platform'], 'app');
+      expect(body['timezone'], 'Europe/London');
+      final record = (body['records']! as List<Object?>).single! as Map<String, Object?>;
+      expect(record['type'], 'water');
+      expect(record['value'], 250);
+      expect(record.containsKey('unit'), isFalse);
+
+      expect(result.accepted, 2);
+      expect(result.duplicatesIgnored, 1);
+      expect(result.rejections.single.index, 3);
+      expect(result.rejections.single.code, 'out_of_range');
+      expect(result.syncCursor['water'], '2026-11-11T13:00:00Z');
+    });
+
+    test('records reads a decrypted value and the window', () async {
+      final (c, adapter) = device([
+        FakeReply.json(200, '''
+{"external_id":"user_123","from":"2026-10-12T00:00:00Z","to":"2026-11-11T10:00:00Z","records":[
+ {"type":"body_mass","record_id":"abc","start_at":"2026-11-11T07:00:00Z","end_at":null,"local_date":"2026-11-11",
+  "timezone":"Europe/London","value":82.4,"unit":"kg",
+  "source":{"platform":"app","native_type":null,"device":null,"source_app":null},"is_user_entered":true,"recorded_at":null}],
+ "environment":"live"}'''),
+      ]);
+      final page = await c.healthData.records(types: ['body_mass', 'water'], limit: 50);
+      expect(adapter.sent.single.uri.queryParameters['types'], 'body_mass,water');
+      expect(adapter.sent.single.uri.queryParameters['limit'], '50');
+      expect(page.records.single.value.toString(), '82.4');
+      expect(page.records.single.isUserEntered, isTrue);
+      expect(page.records.single.source.platform, 'app');
+    });
+
+    test('daily reads counters as ints', () async {
+      final (c, adapter) = device([
+        FakeReply.json(200, '''
+{"external_id":"user_123","from":"2026-11-01","to":"2026-11-11","days":[
+ {"local_date":"2026-11-11","values":{"water":{"value":750,"unit":"ml","records":2,"sources":1,"aggregation":"sum"}}}],
+ "environment":"live"}'''),
+      ]);
+      final daily = await c.healthData.daily(from: '2026-11-01', to: '2026-11-11', types: ['water']);
+      expect(adapter.sent.single.uri.path, '/v1/health/daily');
+      final water = daily.days.single.values['water']!;
+      expect(water.value.toString(), '750');
+      expect(water.records, 2);
+      expect(water.sources, 1);
+      expect(water.aggregation, 'sum');
+    });
+
+    test('delete is a bounded DELETE with the three parameters', () async {
+      final (c, adapter) = device([
+        FakeReply.json(200, '{"external_id":"user_123","deleted":2,"days_recomputed":1,"environment":"live"}'),
+      ]);
+      final result = await c.healthData.delete(
+        types: ['water'],
+        from: '2026-11-11T00:00:00Z',
+        to: '2026-11-12T00:00:00Z',
+      );
+      expect(adapter.sent.single.method, 'DELETE');
+      expect(adapter.sent.single.uri.queryParameters['types'], 'water');
+      expect(result.deleted, 2);
+      expect(result.daysRecomputed, 1);
+    });
+  });
+}

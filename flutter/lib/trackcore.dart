@@ -31,15 +31,17 @@ export 'src/api/barcode_api.dart' show TrackCoreBarcodeApi;
 export 'src/api/capabilities_api.dart' show TrackCoreCapabilitiesApi;
 export 'src/api/diary_api.dart' show TrackCoreDiaryApi;
 export 'src/api/foods_api.dart' show TrackCoreFoodsApi;
+export 'src/api/health_api.dart' show HealthRecordInput, TrackCoreHealthApi;
 export 'src/api/image_api.dart' show TrackCoreImageApi;
 export 'src/api/label_api.dart' show TrackCoreLabelApi;
 export 'src/api/nlp_api.dart' show TrackCoreNlpApi;
 export 'src/api/nutrition_api.dart' show TrackCoreNutritionApi;
 export 'src/api/ownfood_api.dart'
     show CustomServing, RecipeIngredient, TrackCoreOwnFoodApi;
-export 'src/api/users_api.dart' show TrackCoreUsersApi;
+export 'src/api/profile_api.dart' show TrackCoreProfileApi, keepProfileValue;
 export 'src/api/trackcore_client.dart'
     show TrackCoreClient, defaultTrackCoreBaseUrl, trackCoreSdkVersion;
+export 'src/api/users_api.dart' show TrackCoreUsersApi;
 export 'src/auth/api_key.dart'
     show
         SecretKeyGuardDecision,
@@ -111,7 +113,21 @@ export 'src/models/enums.dart'
         WireEnum;
 export 'src/models/food.dart'
     show EnergyReconciliation, Food, Provenance, Serving;
+export 'src/models/health.dart'
+    show
+        DayCounter,
+        DayWeight,
+        HealthDaily,
+        HealthDailyDay,
+        HealthDailyValue,
+        HealthDeleteResult,
+        HealthRecord,
+        HealthRecords,
+        HealthRejection,
+        HealthSource,
+        HealthUploadResult;
 export 'src/models/nutrition.dart' show NutrientValue, NutritionDocument;
+export 'src/models/profile.dart' show Profile;
 export 'src/models/results.dart'
     show
         BarcodeLookup,

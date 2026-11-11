@@ -12,6 +12,7 @@ library;
 
 import '../json/tc_decimal.dart';
 import 'food.dart';
+import 'health.dart';
 import 'nutrition.dart';
 
 /// DM-M3's flags.
@@ -78,6 +79,9 @@ final class DailyNutrition {
     required this.consumed,
     required this.partialSum,
     required this.environment,
+    required this.water,
+    required this.steps,
+    this.weightKg,
     this.goalSnapshotReason,
     this.goalSnapshot,
     this.remaining,
@@ -97,6 +101,15 @@ final class DailyNutrition {
         goalSnapshotReason: json['goal_snapshot_reason'] as String?,
         goalSnapshot: json['goal_snapshot'] as Map<String, Object?>?,
         remaining: json['remaining'] as Map<String, Object?>?,
+        water: DayCounter.fromJson(
+          (json['water'] as Map<String, Object?>?) ?? const <String, Object?>{'unit': 'ml'},
+        ),
+        steps: DayCounter.fromJson(
+          (json['steps'] as Map<String, Object?>?) ?? const <String, Object?>{'unit': 'count'},
+        ),
+        weightKg: json['weight_kg'] is Map<String, Object?>
+            ? DayWeight.fromJson(json['weight_kg']! as Map<String, Object?>)
+            : null,
       );
 
   /// The customer's own id for the end user, echoed back (DM-T2).
@@ -136,13 +149,18 @@ final class DailyNutrition {
   /// unknown. Negative values are kept, because going over a target is a fact.
   final Map<String, Object?>? remaining;
 
-  /// Why there is no goal. `no_goal_in_force` until goals are settable.
-  ///
-  /// There is deliberately no `goalSnapshot` field yet: the server always sends
-  /// `null`, because `PUT /v1/diary/goal` is unbuilt and the four numbers behind
-  /// the calculation are an open product question. A field that is always null
-  /// would read as "we have a goal and it is unknown", which is not the fact.
+  /// Why there is no goal: `no_goal_in_force` before any was set. Null when
+  /// a goal is present.
   final String? goalSnapshotReason;
+
+  /// The goal's water target against the water recorded that day.
+  final DayCounter water;
+
+  /// The goal's step target against the steps recorded that day.
+  final DayCounter steps;
+
+  /// The newest weight on or before the day, or null.
+  final DayWeight? weightKg;
 }
 
 /// One day of a range read.
@@ -418,6 +436,8 @@ final class DiaryGoal {
     required this.targets,
     required this.formulaVersion,
     required this.environment,
+    this.waterMl,
+    this.steps,
   });
 
   /// Reads one `PUT` or `GET /v1/diary/goal`.
@@ -429,6 +449,8 @@ final class DiaryGoal {
         ),
         formulaVersion: json['formula_version'] as String? ?? '',
         environment: json['environment'] as String? ?? '',
+        waterMl: asIntOrNull(json['water_ml']),
+        steps: asIntOrNull(json['steps']),
       );
 
   /// The end user.
@@ -447,6 +469,13 @@ final class DiaryGoal {
 
   /// `test` or `live`.
   final String environment;
+
+  /// The day's water target in millilitres, or null when this version set
+  /// none.
+  final int? waterMl;
+
+  /// The day's step target, or null when this version set none.
+  final int? steps;
 }
 
 /// A logged food as a **write** returns it — with the whole snapshot.

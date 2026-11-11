@@ -1,0 +1,177 @@
+/// `/v1/health/records` and `/v1/health/daily` — weight, water, steps and
+/// the other health values an end user logs or syncs.
+library;
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import '../http/transport.dart';
+import '../json/tc_decimal.dart';
+import '../json/tc_json.dart';
+import '../models/health.dart';
+
+/// One record to log.
+final class HealthRecordInput {
+  /// Creates a record.
+  const HealthRecordInput({
+    required this.type,
+    required this.value,
+    required this.startAt,
+    this.unit,
+    this.endAt,
+    this.timezone,
+    this.recordId,
+    this.source,
+    this.recordedAt,
+  });
+
+  /// A catalogue code: `water`, `body_mass`, `steps`, `heart_rate`, …
+  final String type;
+
+  /// The value, exactly.
+  final TcDecimal value;
+
+  /// The type's canonical unit (`ml`, `kg`, `count`, `bpm`). Omitted means
+  /// that unit; another is refused rather than converted.
+  final String? unit;
+
+  /// RFC 3339.
+  final String startAt;
+
+  /// RFC 3339, for a value measured over a window.
+  final String? endAt;
+
+  /// IANA zone deciding the record's local day. Omitted means the batch's.
+  final String? timezone;
+
+  /// The platform's record id. Omitted derives one from the measurement, so
+  /// the same reading sent twice is one row.
+  final String? recordId;
+
+  /// Where it came from, for a synced value.
+  final HealthSource? source;
+
+  /// When the platform recorded it.
+  final String? recordedAt;
+
+  /// The wire form.
+  Map<String, Object?> toJson() => <String, Object?>{
+        'type': type,
+        'value': value,
+        'start_at': startAt,
+        if (unit != null) 'unit': unit,
+        if (endAt != null) 'end_at': endAt,
+        if (timezone != null) 'timezone': timezone,
+        if (recordId != null) 'record_id': recordId,
+        if (source != null) 'source': source!.toJson(),
+        if (recordedAt != null) 'recorded_at': recordedAt,
+      };
+}
+
+/// The health-values surface.
+///
+/// Reached through `TrackCoreClient.healthData`; not constructed directly.
+///
+/// ## Values the app already has
+///
+/// This package reads no platform health store. It sends values the app holds
+/// — a glass of water the user tapped, a weight they typed, or a batch a
+/// device package read — to the API, which encrypts every value before storing
+/// it (PF-T7).
+///
+/// ## Two gates on top of the end user
+///
+/// The customer needs the `health.sync` entitlement **and** a Data Processing
+/// Agreement on file, else `403 dpa_required`. The DPA is recorded by
+/// TrackCore operations for the customer; it is not a request parameter.
+///
+/// ## A manual entry is a batch of one
+///
+/// `log([HealthRecordInput(type: 'water', value: TcDecimal.parse('250'),
+/// startAt: now)])` with the default `platform` of `app`.
+final class TrackCoreHealthApi {
+  /// Wraps a transport. Created by `TrackCoreClient`.
+  const TrackCoreHealthApi(this._transport);
+
+  final TrackCoreTransport _transport;
+
+  /// `POST /v1/health/records` — log a batch.
+  ///
+  /// [platform] is `app` (the default), `healthkit` or `health_connect`.
+  /// [timezone] applies to records that carry none. A record the server
+  /// cannot take is a [HealthRejection], never a failed batch; the others
+  /// land. A record is identified by its type, id and start, so sending the
+  /// same reading twice stores it once.
+  Future<HealthUploadResult> log(
+    List<HealthRecordInput> records, {
+    String platform = 'app',
+    String? timezone,
+  }) async {
+    final result = await _transport.post(
+      '/v1/health/records',
+      contentType: 'application/json',
+      body: Uint8List.fromList(utf8.encode(TcJson.encode(<String, Object?>{
+        'platform': platform,
+        if (timezone != null) 'timezone': timezone,
+        'records': records.map((r) => r.toJson()).toList(growable: false),
+      }))),
+    );
+    return HealthUploadResult.fromJson(result.body);
+  }
+
+  /// `GET /v1/health/records` — read back, decrypted, newest first.
+  ///
+  /// [from] (inclusive) and [to] (exclusive) are RFC 3339; omitted means the
+  /// last 30 days. [types] omitted means every enabled type. [limit] is 100 by
+  /// default and at most 500.
+  Future<HealthRecords> records({
+    List<String>? types,
+    String? from,
+    String? to,
+    int? limit,
+  }) async {
+    final result = await _transport.get('/v1/health/records', query: {
+      if (types != null && types.isNotEmpty) 'types': types.join(','),
+      if (from != null) 'from': from,
+      if (to != null) 'to': to,
+      if (limit != null) 'limit': '$limit',
+    });
+    return HealthRecords.fromJson(result.body);
+  }
+
+  /// `GET /v1/health/daily` — one value per local day per type.
+  ///
+  /// [from] and [to] are `YYYY-MM-DD`, inclusive, at most 366 days apart.
+  /// Only days with data are returned; the client draws the gaps.
+  Future<HealthDaily> daily({
+    required String from,
+    required String to,
+    List<String>? types,
+  }) async {
+    final result = await _transport.get('/v1/health/daily', query: {
+      if (types != null && types.isNotEmpty) 'types': types.join(','),
+      'from': from,
+      'to': to,
+    });
+    return HealthDaily.fromJson(result.body);
+  }
+
+  /// `DELETE /v1/health/records` — a bounded delete.
+  ///
+  /// All three are required: a delete is bounded on purpose, never by
+  /// default. Every day the records counted towards is recomputed.
+  Future<HealthDeleteResult> delete({
+    required List<String> types,
+    required String from,
+    required String to,
+  }) async {
+    final result = await _transport.post(
+      '/v1/health/records',
+      method: 'DELETE',
+      contentType: 'application/json',
+      body: Uint8List(0),
+      query: {'types': types.join(','), 'from': from, 'to': to},
+    );
+    return HealthDeleteResult.fromJson(result.body);
+  }
+}

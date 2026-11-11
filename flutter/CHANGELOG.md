@@ -6,6 +6,27 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.2.0] - 2026-11-11
+
+### Added
+
+- `client.profile.get()` and `client.profile.set(...)` — the end user's
+  nutrition profile: sex, date of birth, height, activity level, goal
+  direction and target weight. `set` is a patch: a parameter not passed keeps
+  the stored value, `null` clears it. `Profile.age` is worked out by the
+  server and `Profile.currentWeightKg` is the newest `body_mass` health
+  record.
+- `client.healthData.log(...)`, `.records(...)`, `.daily(...)` and
+  `.delete(...)` — weight, water, steps and the other health values,
+  encrypted at rest on the server. Needs the `health.sync` entitlement and a
+  Data Processing Agreement on file (`403 dpa_required` otherwise). A manual
+  entry is a batch of one `HealthRecordInput`. The liveness probe keeps its
+  name, `client.health()`.
+- `diary.setGoal` takes `waterMl` and `steps`; `DiaryGoal` carries them.
+- `DailyNutrition.water`, `.steps` (`DayCounter`: recorded, target,
+  remaining) and `.weightKg` (`DayWeight`), the day's health records beside
+  its nutrients.
+
 ## [Unreleased]
 
 ### Added
