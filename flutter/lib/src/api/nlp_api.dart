@@ -7,15 +7,20 @@ import '../http/transport.dart';
 
 /// `POST /v1/nlp`.
 ///
-/// A recording goes to whisper.cpp. The transcript is a catalog search of
-/// ten foods. Pass bytes the app already recorded, or pass the text itself.
+/// A recording goes to whisper.cpp; the transcript, or the text passed
+/// directly, is split into the foods it names, and each is resolved to a
+/// catalogue food, one of its servings and the nutrition for the spoken
+/// amount. The map carries `text`, `items` (each with `phrase`, `quantity`,
+/// `unit`, `status`, `food`, `serving_id`, `consumed_quantity` and
+/// `consumed_nutrition`) and `results`, the matched foods. Pass bytes the app
+/// already recorded, or pass the text itself.
 final class TrackCoreNlpApi {
   /// Creates the NLP API over the client's transport.
   const TrackCoreNlpApi(this._transport);
 
   final TrackCoreTransport _transport;
 
-  /// Searches [text]. whisper.cpp is not called.
+  /// Resolves [text] into items. whisper.cpp is not called.
   Future<Map<String, Object?>> search(String text) async {
     final result = await _transport.post(
       '/v1/nlp',
@@ -27,7 +32,7 @@ final class TrackCoreNlpApi {
     return _read(result);
   }
 
-  /// Sends a recording. whisper.cpp transcribes it, then the text is searched.
+  /// Sends a recording. whisper.cpp transcribes it, then the transcript is resolved like [search].
   Future<Map<String, Object?>> fromSpeech(
     Uint8List bytes, {
     String filename = 'speech.wav',
