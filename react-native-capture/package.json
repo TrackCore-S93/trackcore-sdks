@@ -1,0 +1,40 @@
+{
+  "name": "@trackcore/react-native-capture",
+  "version": "0.1.0",
+  "description": "TrackCore photo capture for React Native: a nutrition label, a meal or a fridge, from the camera or the gallery, sent through the core client. Optional. Uses react-native-image-picker. The core device SDK does not depend on it.",
+  "license": "UNLICENSED",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TrackCore-S93/trackcore-sdk-react-native-capture.git"
+  },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "jest",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@trackcore/react-native": ">=0.1.0",
+    "react-native": ">=0.72.0",
+    "react-native-image-picker": ">=7.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@trackcore/react-native": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.20.5",
+    "jest": "^30.0.0",
+    "react-native": "^0.76.9",
+    "react-native-image-picker": "^8.0.0",
+    "ts-jest": "^29.4.0",
+    "typescript": "^5.9.3"
+  }
+}
