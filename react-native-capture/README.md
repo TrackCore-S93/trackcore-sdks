@@ -36,7 +36,7 @@ The package ships TypeScript source, which Metro compiles, so it installs from
 git under every package manager. The core comes from its release tarball.
 
 ```sh
-npm install https://github.com/TrackCore-S93/trackcore-sdk-react-native/releases/download/v0.1.0/trackcore-react-native-0.1.0.tgz
+npm install https://github.com/TrackCore-S93/trackcore-sdk-react-native/releases/download/v0.2.0/trackcore-react-native-0.2.0.tgz
 npm install github:TrackCore-S93/trackcore-sdk-react-native-capture#main
 npm install react-native-image-picker
 ```
