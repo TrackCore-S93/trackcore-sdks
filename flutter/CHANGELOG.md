@@ -6,6 +6,15 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.2.1] - 2026-11-11
+
+### Changed
+
+- The time of a log is optional everywhere. `diary.log` and `diary.createMeal`
+  no longer require `eatenAt` and `localDate`: omitted, the server stamps now
+  and derives the day in `timezone`. `HealthRecordInput.startAt` is optional
+  the same way. Pass a time to log something that happened earlier.
+
 ## [0.2.0] - 2026-11-11
 
 ### Added

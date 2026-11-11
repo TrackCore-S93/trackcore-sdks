@@ -151,6 +151,13 @@ void main() {
       expect(result.syncCursor['water'], '2026-11-11T13:00:00Z');
     });
 
+    test('a record with no time is sent without one; the server stamps now', () async {
+      final (c, adapter) = device([FakeReply.json(200, _upload)]);
+      await c.healthData.log([HealthRecordInput(type: 'water', value: TcDecimal.parse('250'))]);
+      final record = (sentJson(adapter)['records']! as List<Object?>).single! as Map<String, Object?>;
+      expect(record.containsKey('start_at'), isFalse);
+    });
+
     test('records reads a decrypted value and the window', () async {
       final (c, adapter) = device([
         FakeReply.json(200, '''

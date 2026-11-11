@@ -99,9 +99,9 @@ final class TrackCoreDiaryApi {
     required String foodId,
     required String selectedServingId,
     required TcDecimal consumedQuantity,
-    required String eatenAt,
-    required String localDate,
     required String timezone,
+    String? eatenAt,
+    String? localDate,
     String? mealName,
     String? mealId,
     String? source,
@@ -114,8 +114,8 @@ final class TrackCoreDiaryApi {
         'food_id': foodId,
         'selected_serving_id': selectedServingId,
         'consumed_quantity': consumedQuantity,
-        'eaten_at': eatenAt,
-        'local_date': localDate,
+        if (eatenAt != null) 'eaten_at': eatenAt,
+        if (localDate != null) 'local_date': localDate,
         'timezone': timezone,
         if (mealName != null) 'meal_name': mealName,
         if (mealId != null) 'meal_id': mealId,
@@ -182,9 +182,9 @@ final class TrackCoreDiaryApi {
   /// thing you asked for.
   Future<DiaryMeal> createMeal({
     required String mealName,
-    required String eatenAt,
-    required String localDate,
     required String timezone,
+    String? eatenAt,
+    String? localDate,
     MealFlags? flags,
   }) async {
     final result = await _transport.post(
@@ -192,8 +192,8 @@ final class TrackCoreDiaryApi {
       contentType: 'application/json',
       body: _json(<String, Object?>{
         'meal_name': mealName,
-        'eaten_at': eatenAt,
-        'local_date': localDate,
+        if (eatenAt != null) 'eaten_at': eatenAt,
+        if (localDate != null) 'local_date': localDate,
         'timezone': timezone,
         if (flags != null) 'flags': flags.toJson(),
       }),

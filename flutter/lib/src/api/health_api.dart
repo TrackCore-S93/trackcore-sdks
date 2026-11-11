@@ -16,7 +16,7 @@ final class HealthRecordInput {
   const HealthRecordInput({
     required this.type,
     required this.value,
-    required this.startAt,
+    this.startAt,
     this.unit,
     this.endAt,
     this.timezone,
@@ -35,8 +35,9 @@ final class HealthRecordInput {
   /// that unit; another is refused rather than converted.
   final String? unit;
 
-  /// RFC 3339.
-  final String startAt;
+  /// RFC 3339, when the value was measured or consumed. Omitted means now,
+  /// the moment the server receives it.
+  final String? startAt;
 
   /// RFC 3339, for a value measured over a window.
   final String? endAt;
@@ -58,7 +59,7 @@ final class HealthRecordInput {
   Map<String, Object?> toJson() => <String, Object?>{
         'type': type,
         'value': value,
-        'start_at': startAt,
+        if (startAt != null) 'start_at': startAt,
         if (unit != null) 'unit': unit,
         if (endAt != null) 'end_at': endAt,
         if (timezone != null) 'timezone': timezone,
@@ -87,8 +88,9 @@ final class HealthRecordInput {
 ///
 /// ## A manual entry is a batch of one
 ///
-/// `log([HealthRecordInput(type: 'water', value: TcDecimal.parse('250'),
-/// startAt: now)])` with the default `platform` of `app`.
+/// `log([HealthRecordInput(type: 'water', value: TcDecimal.parse('250'))])`
+/// with the default `platform` of `app` and, with no `startAt`, the moment it
+/// was sent.
 final class TrackCoreHealthApi {
   /// Wraps a transport. Created by `TrackCoreClient`.
   const TrackCoreHealthApi(this._transport);
