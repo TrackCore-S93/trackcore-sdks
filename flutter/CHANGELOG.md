@@ -6,6 +6,15 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.2.2] - 2026-11-12
+
+### Changed
+
+- `diary.setGoal` is a patch. `timezone` is the only required parameter;
+  `targets`, `waterMl` and `steps` each change only what they name and the
+  rest is carried forward, so the water goal or the step goal can be set on
+  its own. `clearWaterMl` and `clearSteps` remove a counter.
+
 ## [0.2.1] - 2026-11-11
 
 ### Changed

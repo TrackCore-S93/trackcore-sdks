@@ -367,25 +367,36 @@ final class TrackCoreDiaryApi {
   /// came from and defaults to `user_customised`.
   ///
   /// [waterMl] and [steps] are the day's targets that are not nutrients.
-  /// Omitted means this version sets none, which clears an earlier one from
-  /// today forward; earlier days keep theirs.
+  ///
+  /// **A patch.** A parameter not passed keeps the value in force, so
+  /// `setGoal(waterMl: 2000, timezone: zone)` changes the water goal and
+  /// nothing else. [targets] is replaced as a set when given. Pass
+  /// [clearWaterMl] or [clearSteps] to remove a counter, or an empty map as
+  /// [targets] to remove the nutrient targets.
   Future<DiaryGoal> setGoal({
-    required Map<String, Object?> targets,
-    String? timezone,
+    required String timezone,
+    Map<String, Object?>? targets,
     String? formulaVersion,
     int? waterMl,
     int? steps,
+    bool clearWaterMl = false,
+    bool clearSteps = false,
   }) async {
+    if (targets == null && waterMl == null && steps == null && !clearWaterMl && !clearSteps) {
+      throw ArgumentError('setGoal needs at least one of targets, waterMl, steps, clearWaterMl or clearSteps');
+    }
     final result = await _transport.post(
       '/v1/diary/goal',
       method: 'PUT',
       contentType: 'application/json',
       body: _json(<String, Object?>{
-        'targets': targets,
-        if (timezone != null) 'timezone': timezone,
+        'timezone': timezone,
+        if (targets != null) 'targets': targets,
         if (formulaVersion != null) 'formula_version': formulaVersion,
         if (waterMl != null) 'water_ml': waterMl,
+        if (clearWaterMl) 'water_ml': null,
         if (steps != null) 'steps': steps,
+        if (clearSteps) 'steps': null,
       }),
     );
     return DiaryGoal.fromJson(result.body);

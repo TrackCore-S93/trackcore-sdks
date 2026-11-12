@@ -104,6 +104,18 @@ void main() {
       expect(goal.targets['protein']!.value.toString(), '120.5');
     });
 
+    test('setGoal with the water goal alone sends nothing else', () async {
+      final (c, adapter) = device([FakeReply.json(200, _goal)]);
+      await c.diary.setGoal(timezone: 'Europe/London', waterMl: 2000);
+      expect(sentJson(adapter).keys, unorderedEquals(['timezone', 'water_ml']));
+      final (c2, adapter2) = device([FakeReply.json(200, _goal)]);
+      await c2.diary.setGoal(timezone: 'Europe/London', clearSteps: true);
+      final body = sentJson(adapter2);
+      expect(body.containsKey('steps'), isTrue);
+      expect(body['steps'], isNull);
+      expect(() => c2.diary.setGoal(timezone: 'Europe/London'), throwsArgumentError);
+    });
+
     test('a goal without them reads null, not zero', () async {
       final (c, _) = device([
         FakeReply.json(200, _goal.replaceFirst('"water_ml":2000,"steps":8000', '"water_ml":null,"steps":null')),

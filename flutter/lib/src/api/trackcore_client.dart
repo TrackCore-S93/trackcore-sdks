@@ -27,7 +27,7 @@ import 'profile_api.dart';
 import 'users_api.dart';
 
 /// This package's version. Sent in the `User-Agent`.
-const String trackCoreSdkVersion = '0.2.1';
+const String trackCoreSdkVersion = '0.2.2';
 
 /// The default API root.
 final Uri defaultTrackCoreBaseUrl = Uri.parse('https://api.trackcore.dev');
