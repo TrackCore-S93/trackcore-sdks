@@ -17,7 +17,7 @@ const _profile = '''
 const _goal = '''
 {"external_id":"user_123","effective_from":"2026-11-11",
  "targets":{"energy":{"value":2200,"unit":"kcal"},"protein":{"value":120.5,"unit":"g"}},
- "formula_version":"user_customised","inputs":null,"water_ml":2000,"steps":8000,"environment":"live"}''';
+ "formula_version":"user_customised","inputs":null,"calories":2200,"water_ml":2000,"steps":8000,"environment":"live"}''';
 
 const _day = '''
 {"app_user":"user_123","local_date":"2026-11-11","timezone":"Europe/London","entries":0,"consumed":{},
@@ -102,6 +102,14 @@ void main() {
       expect(goal.waterMl, 2000);
       expect(goal.steps, 8000);
       expect(goal.targets['protein']!.value.toString(), '120.5');
+    });
+
+    test('setGoal with calories alone sends it by name and reads it back', () async {
+      final (c, adapter) = device([FakeReply.json(200, _goal)]);
+      final goal = await c.diary.setGoal(timezone: 'Europe/London', calories: TcDecimal.parse('2000'));
+      expect(sentJson(adapter).keys, unorderedEquals(['timezone', 'calories']));
+      expect(sentJson(adapter)['calories'], 2000);
+      expect(goal.calories.toString(), '2200');
     });
 
     test('setGoal with the water goal alone sends nothing else', () async {

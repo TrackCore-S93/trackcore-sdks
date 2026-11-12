@@ -436,6 +436,7 @@ final class DiaryGoal {
     required this.targets,
     required this.formulaVersion,
     required this.environment,
+    this.calories,
     this.waterMl,
     this.steps,
   });
@@ -449,6 +450,7 @@ final class DiaryGoal {
         ),
         formulaVersion: json['formula_version'] as String? ?? '',
         environment: json['environment'] as String? ?? '',
+        calories: json['calories'] as TcDecimal?,
         waterMl: asIntOrNull(json['water_ml']),
         steps: asIntOrNull(json['steps']),
       );
@@ -469,6 +471,9 @@ final class DiaryGoal {
 
   /// `test` or `live`.
   final String environment;
+
+  /// `targets['energy']` by its own name, in kcal, or null.
+  final TcDecimal? calories;
 
   /// The day's water target in millilitres, or null when this version set
   /// none.

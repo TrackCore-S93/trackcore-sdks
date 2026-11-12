@@ -6,6 +6,13 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.3.1] - 2026-11-12
+
+### Added
+
+- `diary.setGoal(calories: …)` and `DiaryGoal.calories`: the day's calorie
+  target by its own name, a shorthand for `targets['energy']`.
+
 ## [0.3.0] - 2026-11-12
 
 ### Added

@@ -364,7 +364,9 @@ final class TrackCoreDiaryApi {
   /// numbers here are the customer's own. [formulaVersion] records where they
   /// came from and defaults to `user_customised`.
   ///
-  /// [waterMl] and [steps] are the day's targets that are not nutrients.
+  /// [calories] is the day's energy target in kcal, a shorthand for
+  /// `targets['energy']`; [waterMl] and [steps] are the targets that are not
+  /// nutrients.
   ///
   /// **A patch.** A parameter not passed keeps the value in force, so
   /// `setGoal(waterMl: 2000, timezone: zone)` changes the water goal and
@@ -375,13 +377,22 @@ final class TrackCoreDiaryApi {
     required String timezone,
     Map<String, Object?>? targets,
     String? formulaVersion,
+    TcDecimal? calories,
     int? waterMl,
     int? steps,
+    bool clearCalories = false,
     bool clearWaterMl = false,
     bool clearSteps = false,
   }) async {
-    if (targets == null && waterMl == null && steps == null && !clearWaterMl && !clearSteps) {
-      throw ArgumentError('setGoal needs at least one of targets, waterMl, steps, clearWaterMl or clearSteps');
+    if (targets == null &&
+        calories == null &&
+        waterMl == null &&
+        steps == null &&
+        !clearCalories &&
+        !clearWaterMl &&
+        !clearSteps) {
+      throw ArgumentError(
+          'setGoal needs at least one of calories, targets, waterMl, steps or a clear flag');
     }
     final result = await _transport.post(
       '/v1/diary/goal',
@@ -391,6 +402,8 @@ final class TrackCoreDiaryApi {
         'timezone': timezone,
         if (targets != null) 'targets': targets,
         if (formulaVersion != null) 'formula_version': formulaVersion,
+        if (calories != null) 'calories': calories,
+        if (clearCalories) 'calories': null,
         if (waterMl != null) 'water_ml': waterMl,
         if (clearWaterMl) 'water_ml': null,
         if (steps != null) 'steps': steps,
