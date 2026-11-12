@@ -246,6 +246,17 @@ it was the wrong shape. Keys are never printed: `TrackCoreApiKey.toString()` is
 
 ---
 
+## One instance for the app
+
+```dart
+await TrackCore.instance.configure(apiKey: 'tc_pk_live_…', baseUrl: 'https://your-host');  // once, at start
+await TrackCore.instance.initialize(user.uid);     // after your own sign-in; the session is minted and renewed by the SDK
+await TrackCore.instance.diary.day('2026-11-12');  // anywhere
+await TrackCore.instance.signOut();                // on sign-out
+```
+
+`TrackCoreClient.publishable(...)` builds a client you hold yourself, with the same APIs.
+
 ## Identifying your end users
 
 TrackCore does not want to own your user ids. You keep yours; TrackCore keys

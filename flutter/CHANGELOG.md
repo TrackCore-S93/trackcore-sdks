@@ -6,6 +6,18 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.3.0] - 2026-11-12
+
+### Added
+
+- `TrackCore.instance`, the app-wide singleton: `configure(apiKey:, baseUrl:)`
+  once at start, `initialize(uid)` on sign-in, then `TrackCore.instance.diary`,
+  `.profile`, `.healthData` and the rest from anywhere, and `signOut()`.
+  With a publishable key `initialize` mints the session itself and renews it
+  when the server answers `session_expired`, so the app never handles a
+  token. `TrackCoreClient.transport.onSessionExpired` is the hook it uses;
+  `TrackCoreClient.transport` and `.keyKind` are now public.
+
 ## [0.2.2] - 2026-11-12
 
 ### Changed

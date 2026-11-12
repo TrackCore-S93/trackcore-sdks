@@ -27,7 +27,7 @@ import 'profile_api.dart';
 import 'users_api.dart';
 
 /// This package's version. Sent in the `User-Agent`.
-const String trackCoreSdkVersion = '0.2.2';
+const String trackCoreSdkVersion = '0.3.0';
 
 /// The default API root.
 final Uri defaultTrackCoreBaseUrl = Uri.parse('https://api.trackcore.dev');
@@ -206,6 +206,13 @@ final class TrackCoreClient {
 
   final TrackCoreTransport _transport;
   final TrackCoreEtagCache _cache;
+
+  /// The HTTP layer, for a request the client does not wrap and for
+  /// `TrackCore.instance`'s session renewer.
+  TrackCoreTransport get transport => _transport;
+
+  /// Whether the client was built with a secret or a publishable key.
+  TrackCoreKeyKind get keyKind => _transport.apiKey.kind;
   var _closed = false;
 
   /// Foods: `search`, `get`, `batch`.

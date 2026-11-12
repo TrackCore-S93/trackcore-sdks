@@ -136,3 +136,4 @@ export 'src/models/results.dart'
         CapabilityCatalogue,
         ProbeOk,
         SearchResults;
+export 'src/trackcore_instance.dart' show TrackCore;

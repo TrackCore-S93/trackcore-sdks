@@ -140,6 +140,12 @@ final class TrackCoreTransport {
   /// Called once per completed call, successful or not.
   final void Function(TrackCoreResponseMeta)? onResponse;
 
+  /// Called once per request when the server answers `401 session_expired`.
+  /// Returns a fresh session token, which replaces the current one before the
+  /// request is sent again, or null to surface the error. `TrackCore.instance`
+  /// installs one that mints a new token for the same user.
+  Future<String?> Function()? onSessionExpired;
+
   final Future<void> Function(Duration) _sleep;
   final DateTime Function() _clock;
 
@@ -223,7 +229,54 @@ final class TrackCoreTransport {
   /// [cacheable] turns on `If-None-Match` revalidation for this path. Only the
   /// food reads are cacheable: a search page is pinned per query and per
   /// session and is not a stable representation.
+  /// A `GET`, with retries, revalidation when [cacheable], and session
+  /// renewal on `session_expired`.
   Future<TransportResult> get(
+    String path, {
+    Map<String, String> query = const {},
+    bool cacheable = false,
+  }) =>
+      _renewingSession(() => _get(path, query: query, cacheable: cacheable));
+
+  /// A body-carrying request, one attempt, with session renewal on
+  /// `session_expired`. [method] is `POST` unless a caller says otherwise.
+  Future<TransportResult> post(
+    String path, {
+    required Uint8List body,
+    required String contentType,
+    Map<String, String>? query,
+    Duration? readTimeout,
+    Duration? deadline,
+    String method = 'POST',
+  }) =>
+      _renewingSession(() => _post(path,
+          body: body,
+          contentType: contentType,
+          query: query,
+          readTimeout: readTimeout,
+          deadline: deadline,
+          method: method));
+
+  /// Runs one request; on `session_expired`, renews the session through
+  /// [onSessionExpired] and runs it once more with the new token. Not a retry
+  /// under the policy: the request was fine, only the credential had aged.
+  Future<TransportResult> _renewingSession(
+      Future<TransportResult> Function() send) async {
+    try {
+      return await send();
+    } on TrackCoreApiException catch (error) {
+      final renew = onSessionExpired;
+      if (error.code != TrackCoreErrorCode.sessionExpired || renew == null) {
+        rethrow;
+      }
+      final fresh = await renew();
+      if (fresh == null) rethrow;
+      sessionToken = fresh;
+      return send();
+    }
+  }
+
+  Future<TransportResult> _get(
     String path, {
     Map<String, String> query = const {},
     bool cacheable = false,
@@ -499,7 +552,7 @@ final class TrackCoreTransport {
   /// One attempt. A label photo is not sent again: a second try is a second
   /// scan. [readTimeout] and [deadline] override the budgets used for a food
   /// read, because a scan takes longer.
-  Future<TransportResult> post(
+  Future<TransportResult> _post(
     String path, {
     required Uint8List body,
     required String contentType,
