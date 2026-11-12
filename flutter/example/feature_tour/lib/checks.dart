@@ -178,7 +178,6 @@ List<Check> buildChecks() => <Check>[
         what: 'Stores a full copy of the food, every serving (P-002).',
         run: (ctx) async {
           final entry = await ctx.client.diary.log(
-            externalId: ctx.externalId,
             foodId: Ctx.appleId,
             selectedServingId: Ctx.appleServing,
             consumedQuantity: TcDecimal.parse('2'),

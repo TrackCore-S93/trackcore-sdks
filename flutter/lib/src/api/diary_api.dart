@@ -95,7 +95,6 @@ final class TrackCoreDiaryApi {
   /// describes — merging the two is how the customer's own app arrived at
   /// silent zero nutrition (P-004).
   Future<LoggedFood> log({
-    required String externalId,
     required String foodId,
     required String selectedServingId,
     required TcDecimal consumedQuantity,
@@ -110,7 +109,6 @@ final class TrackCoreDiaryApi {
       '/v1/diary/entries',
       contentType: 'application/json',
       body: _json(<String, Object?>{
-        'external_id': externalId,
         'food_id': foodId,
         'selected_serving_id': selectedServingId,
         'consumed_quantity': consumedQuantity,

@@ -10,6 +10,10 @@ it will not without a major bump (SDK-C11).
 
 ### Changed
 
+- `diary.log` no longer takes `externalId`. The end user is the one set on the
+  client with `setUser` or `setSession`; asking for it again on every log was
+  redundant, and a mismatch was a `400`.
+
 - `diary.setGoal` is a patch. `timezone` is the only required parameter;
   `targets`, `waterMl` and `steps` each change only what they name and the
   rest is carried forward, so the water goal or the step goal can be set on

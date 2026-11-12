@@ -16,7 +16,6 @@ Future<void> main() async {
   server.setUser('dartuser');
 
   final logged = await server.diary.log(
-    externalId: 'dartuser',
     foodId: 'tc_food_0H0MSKADSH7000000000000000',
     selectedServingId: 'fs:35718:32915',
     consumedQuantity: TcDecimal.parse('2.50'),
