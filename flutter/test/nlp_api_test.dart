@@ -6,6 +6,7 @@ import 'package:trackcore/trackcore.dart';
 import 'support/fixtures.dart';
 
 void main() {
+  _cookingMethod();
   test('search posts the transcript and keeps 138.000', () async {
     const result =
         '{"text":"chicken salad","page_size":10,"results":[{"servings":[{"nutrition":{"energy":{"value":138.000}}}]}]}';
@@ -42,5 +43,24 @@ void main() {
     await client.nlp.fromSpeech(audio);
     expect(adapter.sent.single.headers['content-type'], startsWith('multipart/form-data'));
     expect(adapter.sent.single.body, containsAll(audio));
+  });
+}
+
+void _cookingMethod() {
+  test('search sends cookingMethod as the cooking_method query parameter', () async {
+    final adapter = FakeAdapter([
+      FakeReply.json(200, '{"text":"chicken breast","cooking_method":"grilled","items":[],"results":[]}'),
+    ]);
+    final client = TrackCoreClient.publishable(
+      publishableKey: testPublishableKey,
+      httpAdapter: adapter,
+    );
+    addTearDown(client.close);
+
+    final body = await client.nlp.search('chicken breast', cookingMethod: 'grilled');
+
+    expect(adapter.sent.single.uri.path, '/v1/nlp');
+    expect(adapter.sent.single.uri.queryParameters['cooking_method'], 'grilled');
+    expect(body['cooking_method'], 'grilled');
   });
 }

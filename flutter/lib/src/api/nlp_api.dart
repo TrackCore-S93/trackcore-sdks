@@ -21,11 +21,17 @@ final class TrackCoreNlpApi {
   final TrackCoreTransport _transport;
 
   /// Resolves [text] into items. whisper.cpp is not called.
-  Future<Map<String, Object?>> search(String text) async {
+  ///
+  /// [cookingMethod], one of `air_fried`, `boiled`, `deep_fried`, `grilled`,
+  /// `mixed` or `not_sure`, steers every item's catalogue search towards the
+  /// cooked form and is echoed back as `cooking_method`. Pass the same value
+  /// to `diary.log`.
+  Future<Map<String, Object?>> search(String text, {String? cookingMethod}) async {
     final result = await _transport.post(
       '/v1/nlp',
       body: Uint8List.fromList(utf8.encode(jsonEncode({'text': text}))),
       contentType: 'application/json',
+      query: _query(cookingMethod),
       readTimeout: const Duration(seconds: 20),
       deadline: const Duration(seconds: 25),
     );
@@ -37,6 +43,7 @@ final class TrackCoreNlpApi {
     Uint8List bytes, {
     String filename = 'speech.wav',
     String contentType = 'audio/wav',
+    String? cookingMethod,
   }) async {
     if (bytes.isEmpty) {
       throw const TrackCoreValidationException(
@@ -61,11 +68,15 @@ final class TrackCoreNlpApi {
       '/v1/nlp',
       body: builder.toBytes(),
       contentType: 'multipart/form-data; boundary=$boundary',
+      query: _query(cookingMethod),
       readTimeout: const Duration(seconds: 30),
       deadline: const Duration(seconds: 35),
     );
     return _read(result);
   }
+
+  Map<String, String>? _query(String? cookingMethod) =>
+      cookingMethod == null ? null : {'cooking_method': cookingMethod};
 
   Map<String, Object?> _read(TransportResult result) {
     if (result.body['text'] is! String || result.body['results'] is! List) {

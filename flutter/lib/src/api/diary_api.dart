@@ -94,6 +94,10 @@ final class TrackCoreDiaryApi {
   /// serving's own base quantity, which is how many the serving's nutrition
   /// describes — merging the two is how the customer's own app arrived at
   /// silent zero nutrition (P-004).
+  ///
+  /// [cookingMethod] is how the food was cooked, when the app asked: one of
+  /// `air_fried`, `boiled`, `deep_fried`, `grilled`, `mixed`, `not_sure`.
+  /// The same value `nlp.search` was steered by.
   Future<LoggedFood> log({
     required String foodId,
     required String selectedServingId,
@@ -104,6 +108,7 @@ final class TrackCoreDiaryApi {
     String? mealName,
     String? mealId,
     String? source,
+    String? cookingMethod,
   }) async {
     final result = await _transport.post(
       '/v1/diary/entries',
@@ -118,6 +123,7 @@ final class TrackCoreDiaryApi {
         if (mealName != null) 'meal_name': mealName,
         if (mealId != null) 'meal_id': mealId,
         if (source != null) 'source': source,
+        if (cookingMethod != null) 'cooking_method': cookingMethod,
       }),
     );
     return LoggedFood.fromJson(result.body);
@@ -128,10 +134,16 @@ final class TrackCoreDiaryApi {
   /// Resolved entirely from the stored snapshot: no provider call and no
   /// refetch of the food, and the original snapshot is preserved (DM-L2,
   /// DM-L4).
+  ///
+  /// [cookingMethod] is a new answer to how the food was cooked;
+  /// [clearCookingMethod] removes the stored one. Neither leaves it alone: a
+  /// quantity-only edit never changes it.
   Future<LoggedFood> editPortion(
     String entryId, {
     TcDecimal? consumedQuantity,
     String? selectedServingId,
+    String? cookingMethod,
+    bool clearCookingMethod = false,
   }) async {
     final result = await _transport.post(
       '/v1/diary/entries/${Uri.encodeComponent(entryId)}',
@@ -140,6 +152,10 @@ final class TrackCoreDiaryApi {
       body: _json(<String, Object?>{
         if (consumedQuantity != null) 'consumed_quantity': consumedQuantity,
         if (selectedServingId != null) 'selected_serving_id': selectedServingId,
+        if (clearCookingMethod)
+          'cooking_method': null
+        else if (cookingMethod != null)
+          'cooking_method': cookingMethod,
       }),
     );
     return LoggedFood.fromJson(result.body);

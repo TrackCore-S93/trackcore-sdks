@@ -6,6 +6,18 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.4.0] - 2026-11-13
+
+### Added
+
+- `diary.log(cookingMethod: …)` and `diary.editPortion(cookingMethod: …,
+  clearCookingMethod: …)`: how the food was cooked, one of `air_fried`,
+  `boiled`, `deep_fried`, `grilled`, `mixed`, `not_sure`. `LoggedFood` and
+  `DiaryEntry` carry it as `cookingMethod`, null when the app did not ask.
+- `nlp.search(text, cookingMethod: …)` and `nlp.fromSpeech(…, cookingMethod:
+  …)`: steers every item's catalogue search towards the cooked form; the
+  result map carries `cooking_method`.
+
 ## [0.3.1] - 2026-11-12
 
 ### Added

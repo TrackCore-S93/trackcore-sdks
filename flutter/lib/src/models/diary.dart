@@ -261,6 +261,7 @@ final class DiaryEntry {
     required this.partialSum,
     required this.eatenAt,
     this.brand,
+    this.cookingMethod,
   });
 
   /// Reads one element of a meal's `entries[]`.
@@ -278,6 +279,7 @@ final class DiaryEntry {
         position: _asInt(json['position']),
         partialSum: json['partial_sum'] == true,
         eatenAt: json['eaten_at'] as String? ?? '',
+        cookingMethod: json['cooking_method'] as String?,
       );
 
   /// This entry's id.
@@ -315,6 +317,11 @@ final class DiaryEntry {
 
   /// When it was eaten, RFC 3339.
   final String eatenAt;
+
+  /// How the food was cooked, as the end user said: `air_fried`, `boiled`,
+  /// `deep_fried`, `grilled`, `mixed` or `not_sure`. Null when the app did
+  /// not ask.
+  final String? cookingMethod;
 }
 
 /// A meal: a name plus a timestamp, not a fixed daypart (DM-M1).
@@ -508,6 +515,7 @@ final class LoggedFood {
     required this.localDate,
     required this.timezone,
     required this.environment,
+    this.cookingMethod,
   });
 
   /// Reads one `POST /v1/diary/entries` or `PATCH .../{id}`.
@@ -530,6 +538,7 @@ final class LoggedFood {
         localDate: json['local_date'] as String? ?? '',
         timezone: json['timezone'] as String? ?? '',
         environment: json['environment'] as String? ?? '',
+        cookingMethod: json['cooking_method'] as String?,
       );
 
   /// This entry's id. Pass it to `editPortion` or `deleteEntry`.
@@ -577,6 +586,11 @@ final class LoggedFood {
 
   /// `test` or `live`.
   final String environment;
+
+  /// How the food was cooked, as the end user said: `air_fried`, `boiled`,
+  /// `deep_fried`, `grilled`, `mixed` or `not_sure`. Null when the app did
+  /// not ask.
+  final String? cookingMethod;
 }
 
 /// A favourite or a recent, denormalised enough to render a row (DM-FR1).
