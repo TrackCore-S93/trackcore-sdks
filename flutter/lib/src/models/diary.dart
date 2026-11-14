@@ -689,6 +689,82 @@ final class DiaryCards {
   final String environment;
 }
 
+
+/// One of the end user's own foods, as `GET /v1/diary/foods/search` lists it.
+final class OwnFoodSearchResult {
+  /// Creates a result.
+  const OwnFoodSearchResult({
+    required this.foodId,
+    required this.foodType,
+    required this.name,
+    required this.updatedAt,
+    this.brand,
+    this.defaultServingId,
+  });
+
+  /// Reads one element of `results[]`.
+  factory OwnFoodSearchResult.fromJson(Map<String, Object?> json) => OwnFoodSearchResult(
+        foodId: json['food_id'] as String? ?? '',
+        foodType: json['food_type'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        brand: json['brand'] as String?,
+        defaultServingId: json['default_serving_id'] as String?,
+        updatedAt: json['updated_at'] as String? ?? '',
+      );
+
+  /// The food's id. Log it, favourite it, or fetch it like any other.
+  final String foodId;
+
+  /// `custom_food` or `recipe`.
+  final String foodType;
+
+  /// Its name.
+  final String name;
+
+  /// The brand, or null.
+  final String? brand;
+
+  /// The default serving, or null for a food with none.
+  final String? defaultServingId;
+
+  /// When it was last changed, RFC 3339.
+  final String updatedAt;
+}
+
+/// `GET /v1/diary/foods/search`: the end user's own foods that match.
+final class OwnFoodSearchResults {
+  /// Creates a result set.
+  const OwnFoodSearchResults({
+    required this.externalId,
+    required this.query,
+    required this.results,
+    required this.environment,
+  });
+
+  /// Reads the response.
+  factory OwnFoodSearchResults.fromJson(Map<String, Object?> json) => OwnFoodSearchResults(
+        externalId: json['external_id'] as String? ?? '',
+        query: json['query'] as String? ?? '',
+        results: [
+          for (final item in (json['results'] as List<Object?>?) ?? const <Object?>[])
+            if (item is Map<String, Object?>) OwnFoodSearchResult.fromJson(item),
+        ],
+        environment: json['environment'] as String? ?? '',
+      );
+
+  /// The end user.
+  final String externalId;
+
+  /// The query as applied, after trimming.
+  final String query;
+
+  /// The matches, the end user's own foods only.
+  final List<OwnFoodSearchResult> results;
+
+  /// `test` or `live`.
+  final String environment;
+}
+
 /// What a delete returns.
 final class DeletionReceipt {
   /// Creates a receipt.

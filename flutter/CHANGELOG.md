@@ -8,6 +8,11 @@ it will not without a major bump (SDK-C11).
 
 ## [0.5.0] - 2026-11-14
 
+### Changed
+
+- `diary.searchOwnFoods` returns `OwnFoodSearchResults` and `diary.addFavourite`
+  returns the `DiaryCard` it created, instead of an untyped map and nothing.
+
 ### Added
 
 - `profile.set(onboardingCompleted: …)` and `Profile.onboarding`: the

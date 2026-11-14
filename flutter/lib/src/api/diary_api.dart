@@ -322,12 +322,16 @@ final class TrackCoreDiaryApi {
   }
 
   /// `POST /v1/diary/favourites/{food_id}` — star a food. Starring twice is fine.
-  Future<void> addFavourite(String foodId) async {
-    await _transport.post(
+  ///
+  /// Returns the card as it was taken: enough to render a row (DM-FR1), with
+  /// [DiaryCard.favouritedAt] and [DiaryCard.cardRefreshedAt].
+  Future<DiaryCard> addFavourite(String foodId) async {
+    final result = await _transport.post(
       '/v1/diary/favourites/${Uri.encodeComponent(foodId)}',
       contentType: 'application/json',
       body: Uint8List(0),
     );
+    return DiaryCard.fromJson(result.body);
   }
 
   /// `DELETE /v1/diary/favourites/{food_id}` — unstar a food.
@@ -357,12 +361,12 @@ final class TrackCoreDiaryApi {
   ///
   /// Deliberately not the provider search. Someone looking for their own
   /// "Mum's lasagne" does not want two hundred lasagnes from the provider.
-  Future<Map<String, Object?>> searchOwnFoods(String query, {int? limit}) async {
+  Future<OwnFoodSearchResults> searchOwnFoods(String query, {int? limit}) async {
     final result = await _transport.get('/v1/diary/foods/search', query: {
       'q': query,
       if (limit != null) 'limit': '$limit',
     });
-    return result.body;
+    return OwnFoodSearchResults.fromJson(result.body);
   }
 
   /// `PUT /v1/diary/goal` — set the end user's daily targets.
