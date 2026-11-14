@@ -59,6 +59,10 @@ final class TrackCoreProfileApi {
   /// `light`, `moderate`, `very` or `extra`; [goalKind] is `lose`, `maintain`
   /// or `gain`. Anything else is a `400` naming the field with the accepted
   /// values in `accepted`.
+  ///
+  /// [onboardingCompleted] `true` marks the app's onboarding flow complete
+  /// for this end user, stamping the time; `false` or `null` clears the mark.
+  /// Read it back as [Profile.onboarding].
   Future<Profile> set({
     Object? sex = keepProfileValue,
     Object? dateOfBirth = keepProfileValue,
@@ -66,6 +70,7 @@ final class TrackCoreProfileApi {
     Object? activityLevel = keepProfileValue,
     Object? goalKind = keepProfileValue,
     Object? targetWeightKg = keepProfileValue,
+    Object? onboardingCompleted = keepProfileValue,
   }) async {
     final body = <String, Object?>{};
     void put(String key, Object? value, {bool decimal = false}) {
@@ -85,6 +90,12 @@ final class TrackCoreProfileApi {
     put('activity_level', activityLevel);
     put('goal_kind', goalKind);
     put('target_weight_kg', targetWeightKg, decimal: true);
+    if (!identical(onboardingCompleted, keepProfileValue)) {
+      if (onboardingCompleted != null && onboardingCompleted is! bool) {
+        throw ArgumentError.value(onboardingCompleted, 'onboardingCompleted', 'must be a bool or null');
+      }
+      body['onboarding_completed'] = onboardingCompleted;
+    }
 
     final result = await _transport.post(
       '/v1/profile',

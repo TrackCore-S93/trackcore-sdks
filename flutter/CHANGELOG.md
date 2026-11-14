@@ -10,6 +10,10 @@ it will not without a major bump (SDK-C11).
 
 ### Added
 
+- `profile.set(onboardingCompleted: …)` and `Profile.onboarding`: the
+  onboarding checker. `completed`, `completedAt`, and `missing`, the profile
+  attributes the flow asks for that are still null.
+
 - `TrackCoreApiException.domain` and `.reason`: the feature an error belongs
   to (`diary`, `foods`, `nlp`, …) and the exact rule it broke, as the stable
   slugs the contract's `x-trackcore-error-reasons` lists. `message` is then
