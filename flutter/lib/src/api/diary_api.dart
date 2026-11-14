@@ -218,8 +218,9 @@ final class TrackCoreDiaryApi {
   /// `PATCH /v1/diary/meals/{id}` — rename, re-time or re-flag a meal.
   ///
   /// Re-timing needs [eatenAt], [localDate] and [timezone] together, and moves
-  /// the meal **not** the entries inside it: an entry carries its own date,
-  /// which is what keeps a 23:50 entry on the right local day.
+  /// the meal **and the entries inside it**: each is shifted by the same
+  /// difference and takes the meal's new day and zone, so a meal moved across
+  /// midnight takes its foods to the new day. Renaming touches no entry.
   Future<DiaryMeal> editMeal(
     String mealId, {
     String? mealName,
