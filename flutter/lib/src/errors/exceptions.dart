@@ -46,12 +46,33 @@ final class TrackCoreApiException extends TrackCoreException {
     required this.docsUrl,
     super.requestId,
     this.retryAfter,
+    this.domain,
+    this.reason,
     this.fields = const <String, Object?>{},
   }) : super(message);
 
   /// The contract row, or [TrackCoreErrorCode.unknown] for a code this build
   /// does not know.
   final TrackCoreErrorCode code;
+
+  /// Which feature the failure belongs to: `diary`, `foods`, `nlp`, `image`,
+  /// `label`, `health`, `profile`, `auth`, `platform` or `console`.
+  ///
+  /// The gateway sets it from the route, so every error it serves carries
+  /// one. Null only for an envelope built before a route was known.
+  final String? domain;
+
+  /// The exact rule that was broken, one level below [code]: a stable slug
+  /// such as `meal_minute_taken`, `serving_not_on_food` or
+  /// `value_not_accepted`, as the contract's `x-trackcore-error-reasons`
+  /// lists them. Each belongs to one code, and [message] is then that
+  /// reason's own sentence. Null when the code alone says it all: a
+  /// credential code, an upstream failure.
+  ///
+  /// Branch on [code] for what to do and on this for what to tell the user.
+  /// It is the server-side counterpart of
+  /// [TrackCoreValidationException.reason].
+  final String? reason;
 
   /// The `code` string exactly as the server sent it.
   ///
@@ -102,7 +123,8 @@ final class TrackCoreApiException extends TrackCoreException {
   @override
   String toString() {
     final parts = <String>[
-      'TrackCoreApiException($rawCode, HTTP $httpStatus)',
+      'TrackCoreApiException(${domain == null ? '' : '$domain/'}$rawCode'
+          '${reason == null ? '' : '#$reason'}, HTTP $httpStatus)',
       message,
       if (requestId != null) 'request_id: $requestId',
       'see $docsUrl',

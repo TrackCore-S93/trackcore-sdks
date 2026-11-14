@@ -88,9 +88,16 @@ TrackCoreException decodeErrorResponse({
   final retryAfter = _retryAfterFromBody(error['retry_after_seconds']) ??
       _retryAfterFromHeader(headers['retry-after']);
 
+  // `domain` and `reason` have properties of their own; `fields` keeps the
+  // code-specific extras only.
+  final domain = error['domain'];
+  final reason = error['reason'];
   final fields = <String, Object?>{
     for (final entry in error.entries)
-      if (!envelopeBaseFields.contains(entry.key)) entry.key: entry.value,
+      if (!envelopeBaseFields.contains(entry.key) &&
+          entry.key != 'domain' &&
+          entry.key != 'reason')
+        entry.key: entry.value,
   };
 
   return TrackCoreApiException(
@@ -101,6 +108,8 @@ TrackCoreException decodeErrorResponse({
     docsUrl: docsUrl,
     requestId: requestId,
     retryAfter: retryAfter,
+    domain: domain is String && domain.isNotEmpty ? domain : null,
+    reason: reason is String && reason.isNotEmpty ? reason : null,
     fields: Map.unmodifiable(fields),
   );
 }

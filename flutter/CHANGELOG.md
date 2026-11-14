@@ -6,6 +6,16 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.5.0] - 2026-11-14
+
+### Added
+
+- `TrackCoreApiException.domain` and `.reason`: the feature an error belongs
+  to (`diary`, `foods`, `nlp`, …) and the exact rule it broke, as the stable
+  slugs the contract's `x-trackcore-error-reasons` lists. `message` is then
+  the reason's own sentence. Both are kept out of `fields`, which holds the
+  code-specific extras only. `toString()` shows `domain/code#reason`.
+
 ## [0.4.0] - 2026-11-13
 
 ### Added

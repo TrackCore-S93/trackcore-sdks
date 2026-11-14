@@ -150,6 +150,36 @@ void main() {
     });
   });
 
+  group('the per-feature detail', () {
+    test('domain and reason become fields of their own, out of `fields`', () {
+      const body =
+          '{"error":{"code":"invalid_request","message":"Another meal already occupies that minute on that day.","request_id":"req_1","docs_url":"https://docs.trackcore.dev/errors/invalid_request","retry_after_seconds":null,"domain":"diary","parameter":"eaten_at","reason":"meal_minute_taken"}}';
+      final error = decodeErrorResponse(
+        httpStatus: 400,
+        bodyBytes: Uint8List.fromList(utf8.encode(body)),
+        headers: const {},
+      ) as TrackCoreApiException;
+      expect(error.code, TrackCoreErrorCode.invalidRequest);
+      expect(error.domain, 'diary');
+      expect(error.reason, 'meal_minute_taken');
+      expect(error.fields.keys, ['parameter']);
+      expect(error.message, 'Another meal already occupies that minute on that day.');
+      expect(error.toString(), contains('diary/invalid_request#meal_minute_taken'));
+    });
+
+    test('are null when the envelope carries none', () {
+      const body =
+          '{"error":{"code":"credential_missing","message":"x","request_id":null,"docs_url":"https://docs.trackcore.dev/errors/credential_missing","retry_after_seconds":null}}';
+      final error = decodeErrorResponse(
+        httpStatus: 401,
+        bodyBytes: Uint8List.fromList(utf8.encode(body)),
+        headers: const {},
+      ) as TrackCoreApiException;
+      expect(error.domain, isNull);
+      expect(error.reason, isNull);
+    });
+  });
+
   group('a response that is not a TrackCore envelope', () {
     test('never reaches the caller as text', () {
       const html = '<html><body>502 Bad Gateway — nginx/1.18.0 '
