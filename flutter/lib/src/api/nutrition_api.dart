@@ -1,4 +1,4 @@
-/// `POST /v1/nutrition/calculate` — BMR and TDEE.
+/// `POST /v1/nutrition/calculate` and `GET /v1/nutrition/plan`.
 library;
 
 import 'dart:convert';
@@ -7,30 +7,26 @@ import 'dart:typed_data';
 import '../http/transport.dart';
 import '../json/tc_decimal.dart';
 import '../json/tc_json.dart';
+import '../models/plan.dart';
 
-/// The energy-expenditure calculation.
+/// The energy-expenditure calculation and the end user's nutrition plan.
 ///
 /// Reached through `TrackCoreClient.nutrition`; not constructed directly.
 ///
-/// ## What comes back, and what is deliberately null
+/// ## What is computed
 ///
-/// `bmr` and `tdee` are real figures from a published equation — Mifflin-St
-/// Jeor with both sex constants, times the standard activity multiplier.
+/// `bmr` and `tdee` are figures from a published equation: Mifflin-St Jeor
+/// with both sex constants, times the standard activity multiplier.
 ///
-/// `energy`, `protein`, `carbohydrate`, `fat` and `estimated_days_to_goal` come
-/// back **null**, and the response names them in `undecided_fields`. The
-/// deficit per goal, the macro split, whether there is a minimum-calorie floor
-/// and the constant behind a predicted date are an open product question: four
-/// numbers that land on a screen an end user reads daily and that nothing in
-/// the estate can settle.
+/// With a goal, the daily targets follow: energy is TDEE plus the goal's
+/// delta (`maintain` 0, `lose` -500, `recomposition` -250, `gain` +200 kcal),
+/// never under 1200 kcal for a woman or 1500 for a man; protein, carbohydrate
+/// and fat are 30 %, 47 % and 23 % of that energy in whole grams; the weekly
+/// weight change and the days to a goal weight follow from the delta. The
+/// server works all of it out, so the app never does arithmetic on a target.
 ///
-/// A null there says "modelled, nobody has decided it", which is true. A
-/// plausible-looking 2180 kcal would say "this is your target", which would be
-/// a guess presented as advice.
-///
-/// To show a user a daily target today, set one with `diary.setGoal` on the
-/// client: the customer chooses the numbers and TrackCore stores, versions and
-/// serves them.
+/// [plan] does this for the signed-in end user from their stored profile.
+/// [calculate] does it from numbers you pass.
 ///
 /// ## The mistake this will not make
 ///
@@ -45,15 +41,42 @@ final class TrackCoreNutritionApi {
 
   final TrackCoreTransport _transport;
 
-  /// Computes BMR and TDEE.
+  /// `GET /v1/nutrition/plan` — this end user's daily targets, worked out
+  /// from their stored profile and current weight.
+  ///
+  /// A profile that is not complete is not an error: the plan comes back with
+  /// [NutritionPlan.ready] false, every figure null, and
+  /// [NutritionPlan.missing] naming what to ask for. Reading a plan sets
+  /// nothing; when the user accepts it:
+  ///
+  /// ```dart
+  /// final plan = await client.nutrition.plan(timezone: tz);
+  /// if (plan.ready) {
+  ///   await client.diary.setGoal(
+  ///     timezone: tz, targets: plan.targets, formulaVersion: plan.planVersion, inputs: plan.inputs);
+  /// }
+  /// ```
+  ///
+  /// [timezone] decides today, for the age; UTC when not given.
+  Future<NutritionPlan> plan({String? timezone}) async {
+    final result = await _transport.get('/v1/nutrition/plan', query: {
+      if (timezone != null) 'timezone': timezone,
+    });
+    return NutritionPlan.fromJson(result.body);
+  }
+
+  /// Computes BMR and TDEE from the numbers passed and, with [goal], the
+  /// daily targets.
   ///
   /// [sex] is `male` or `female`. [activityLevel] is one of `sedentary`,
-  /// `light`, `moderate`, `very`, `extra`. Anything else is a `400` whose
-  /// envelope carries the accepted values in `accepted`.
+  /// `light`, `moderate`, `very`, `extra`. [goal] is `maintain`, `lose`,
+  /// `recomposition` or `gain`. Anything else is a `400` whose envelope
+  /// carries the accepted values in `accepted`.
   ///
-  /// Returned as a map rather than a typed model because five of its fields are
-  /// null pending a product decision, and a type with five permanently-null
-  /// members would read as a finished shape that it is not.
+  /// Returned as the response map: `bmr`, `tdee`, `energy`, `protein`,
+  /// `carbohydrate`, `fat`, `daily_energy_delta` (each `{value, unit}`),
+  /// `macro_split`, `weekly_weight_change_kg`, `estimated_days_to_goal`.
+  /// Without a [goal] the targets are null and named in `undecided_fields`.
   Future<Map<String, Object?>> calculate({
     required int age,
     required TcDecimal heightCm,

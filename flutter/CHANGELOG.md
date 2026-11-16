@@ -10,6 +10,21 @@ it will not without a major bump (SDK-C11).
 
 ### Added
 
+- `nutrition.plan(timezone: …)` returns a typed `NutritionPlan`: the end
+  user's daily energy and macros worked out by the server from their profile,
+  with `ready` and `missing` when the profile is incomplete, and `targets`,
+  `planVersion` and `inputs` to pass to `diary.setGoal`.
+- `nutrition.calculate(goal: …)` returns the same targets from numbers you
+  pass. `goal` is now a closed list: `maintain`, `lose`, `recomposition`,
+  `gain`.
+- `diary.setGoal(inputs: …)`.
+- `recomposition` as a profile `goalKind`.
+
+### Fixed
+
+- `ProfileOnboarding`, `OwnFoodSearchResult` and `OwnFoodSearchResults` are
+  exported from the package; they could be read but not named.
+
 - `profile.set(currentWeightKg: …, timezone: …)`: the weight the end user
   typed, kept on the profile so an onboarding flow can save it without the
   health entitlement. `Profile.currentWeightKg` reports the newer of it and

@@ -93,6 +93,8 @@ export 'src/models/diary.dart'
         DiaryRangeDay,
         LoggedFood,
         MealFlags,
+        OwnFoodSearchResult,
+        OwnFoodSearchResults,
         SessionToken;
 export 'src/models/enums.dart'
     show
@@ -127,7 +129,8 @@ export 'src/models/health.dart'
         HealthSource,
         HealthUploadResult;
 export 'src/models/nutrition.dart' show NutrientValue, NutritionDocument;
-export 'src/models/profile.dart' show Profile;
+export 'src/models/plan.dart' show MacroSplit, NutritionPlan;
+export 'src/models/profile.dart' show Profile, ProfileOnboarding;
 export 'src/models/results.dart'
     show
         BarcodeLookup,

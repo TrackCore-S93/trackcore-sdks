@@ -240,4 +240,57 @@ void main() {
       expect(result.daysRecomputed, 1);
     });
   });
+
+  group('the nutrition plan', () {
+    const plan =
+        '{"external_id":"user_123","ready":true,"missing":[],'
+        '"bmr":{"value":1768,"unit":"kcal"},"tdee":{"value":2740,"unit":"kcal"},"energy":{"value":2240,"unit":"kcal"},'
+        '"protein":{"value":168,"unit":"g"},"carbohydrate":{"value":263,"unit":"g","basis":"total"},"fat":{"value":57,"unit":"g"},'
+        '"daily_energy_delta":{"value":-500,"unit":"kcal"},"macro_split":{"protein":30,"carbohydrate":47,"fat":23},'
+        '"weekly_weight_change_kg":-0.45,"estimated_days_to_goal":108,"energy_floor_applied":false,'
+        '"formula_version":"mifflin_st_jeor_v1","plan_version":"plan_v1","activity_multiplier":1.550,'
+        '"targets":{"energy":{"value":2240,"unit":"kcal"},"protein":{"value":168,"unit":"g"}},'
+        '"inputs":{"sex":"male","age":34,"goal_kind":"lose"},"environment":"live"}';
+
+    test('plan reads typed figures and hands its targets to setGoal', () async {
+      final (c, adapter) = device([FakeReply.json(200, plan), FakeReply.json(200, _goal)]);
+      final read = await c.nutrition.plan(timezone: 'Europe/London');
+      expect(adapter.sent.first.method, 'GET');
+      expect(adapter.sent.first.uri.path, '/v1/nutrition/plan');
+      expect(adapter.sent.first.uri.queryParameters['timezone'], 'Europe/London');
+      expect(read.ready, isTrue);
+      expect(read.energy.toString(), '2240');
+      expect(read.dailyEnergyDelta.toString(), '-500');
+      expect(read.carbohydrate.toString(), '263');
+      expect(read.macroSplit!.carbohydrate, 47);
+      expect(read.weeklyWeightChangeKg.toString(), '-0.45');
+      expect(read.estimatedDaysToGoal, 108);
+      expect(read.planVersion, 'plan_v1');
+
+      await c.diary.setGoal(
+        timezone: 'Europe/London',
+        targets: read.targets,
+        formulaVersion: read.planVersion,
+        inputs: read.inputs,
+      );
+      final body = jsonDecode(utf8.decode(adapter.sent.last.body!)) as Map<String, Object?>;
+      expect((body['targets']! as Map<String, Object?>)['energy'], {'value': 2240, 'unit': 'kcal'});
+      expect(body['formula_version'], 'plan_v1');
+      expect((body['inputs']! as Map<String, Object?>)['goal_kind'], 'lose');
+    });
+
+    test('an incomplete profile is ready false with what is missing, not an error', () async {
+      final (c, _) = device([
+        FakeReply.json(200,
+            '{"external_id":"user_123","ready":false,"missing":["date_of_birth","current_weight_kg"],'
+            '"energy":{"value":null,"unit":"kcal"},"macro_split":null,"energy_floor_applied":false,'
+            '"formula_version":"","plan_version":null,"targets":null,"inputs":{},"environment":"live"}'),
+      ]);
+      final read = await c.nutrition.plan();
+      expect(read.ready, isFalse);
+      expect(read.missing, ['date_of_birth', 'current_weight_kg']);
+      expect(read.energy, isNull);
+      expect(read.targets, isNull);
+    });
+  });
 }
