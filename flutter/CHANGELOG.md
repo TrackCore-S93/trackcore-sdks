@@ -6,6 +6,16 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.6.0] - 2026-11-16
+
+### Added
+
+- `profile.set(currentWeightKg: …, timezone: …)`: the weight the end user
+  typed, kept on the profile so an onboarding flow can save it without the
+  health entitlement. `Profile.currentWeightKg` reports the newer of it and
+  the latest `body_mass` health record. `Profile.onboarding.missing` can now
+  name `current_weight_kg`.
+
 ## [0.5.0] - 2026-11-14
 
 ### Changed

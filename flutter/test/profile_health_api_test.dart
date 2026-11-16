@@ -70,6 +70,20 @@ void main() {
       expect(profile.updatedAt, '2026-11-11T09:00:00Z');
     });
 
+    test('set sends a typed current weight with the zone that dates it', () async {
+      final (c, adapter) = device([FakeReply.json(200, _profile)]);
+      final profile = await c.profile.set(
+        currentWeightKg: TcDecimal.parse('72.4'),
+        timezone: 'Europe/London',
+      );
+      expect(adapter.sent.single.uri.path, '/v1/profile');
+      expect(adapter.sent.single.uri.queryParameters['timezone'], 'Europe/London');
+      final body = sentJson(adapter);
+      expect(body.keys, ['current_weight_kg']);
+      expect(body['current_weight_kg'], 72.4);
+      expect(profile.currentWeightKg!.value.toString(), '72.4');
+    });
+
     test('get asks with the zone that decides today', () async {
       final (c, adapter) = device([FakeReply.json(200, _profile.replaceFirst('"age":35', '"age":null'))]);
       final profile = await c.profile.get(timezone: 'Asia/Karachi');

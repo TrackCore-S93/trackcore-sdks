@@ -63,6 +63,13 @@ final class TrackCoreProfileApi {
   /// [onboardingCompleted] `true` marks the app's onboarding flow complete
   /// for this end user, stamping the time; `false` or `null` clears the mark.
   /// Read it back as [Profile.onboarding].
+  ///
+  /// [currentWeightKg] is the weight the end user typed, in kilograms, stored
+  /// to one decimal and dated with today in [timezone] (UTC when not given).
+  /// It is kept on the profile, so an onboarding flow can save it without the
+  /// health entitlement; `null` clears it. Read it back as
+  /// [Profile.currentWeightKg], which reports the newer of this and the
+  /// latest `body_mass` health record.
   Future<Profile> set({
     Object? sex = keepProfileValue,
     Object? dateOfBirth = keepProfileValue,
@@ -70,7 +77,9 @@ final class TrackCoreProfileApi {
     Object? activityLevel = keepProfileValue,
     Object? goalKind = keepProfileValue,
     Object? targetWeightKg = keepProfileValue,
+    Object? currentWeightKg = keepProfileValue,
     Object? onboardingCompleted = keepProfileValue,
+    String? timezone,
   }) async {
     final body = <String, Object?>{};
     void put(String key, Object? value, {bool decimal = false}) {
@@ -90,6 +99,7 @@ final class TrackCoreProfileApi {
     put('activity_level', activityLevel);
     put('goal_kind', goalKind);
     put('target_weight_kg', targetWeightKg, decimal: true);
+    put('current_weight_kg', currentWeightKg, decimal: true);
     if (!identical(onboardingCompleted, keepProfileValue)) {
       if (onboardingCompleted != null && onboardingCompleted is! bool) {
         throw ArgumentError.value(onboardingCompleted, 'onboardingCompleted', 'must be a bool or null');
@@ -101,6 +111,7 @@ final class TrackCoreProfileApi {
       '/v1/profile',
       method: 'PUT',
       contentType: 'application/json',
+      query: timezone == null ? null : {'timezone': timezone},
       body: Uint8List.fromList(utf8.encode(TcJson.encode(body))),
     );
     return Profile.fromJson(result.body);
