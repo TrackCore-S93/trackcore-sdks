@@ -1,5 +1,6 @@
 /**
- * One photo, from the camera or the gallery, sent through the core client.
+ * A photo from the camera or the gallery, or several from the gallery, sent
+ * through the core client.
  *
  * This package owns the picker. The core `@trackcore/react-native` package
  * takes bytes and opens nothing, so an app that never photographs a label
@@ -41,6 +42,12 @@ export interface PickOptions {
 export interface PhotoPicker {
   /** Opens `source` and resolves the photo, or `null` if the user cancels. */
   pick(source: CaptureSource, options: PickOptions): Promise<CapturedPhoto | null>;
+  /**
+   * Opens the gallery for up to `limit` photos and resolves them in the
+   * order the user chose, or `null` if the user cancels. Optional: a custom
+   * picker without it cannot be used with the several-photo calls.
+   */
+  pickMany?(options: PickOptions, limit: number): Promise<CapturedPhoto[] | null>;
 }
 
 /**
@@ -77,6 +84,10 @@ export interface CaptureClient {
   readonly image: {
     food(image: CapturedPhoto, options?: RecognizeOptions): Promise<unknown>;
     fridge(image: CapturedPhoto, options?: RecognizeOptions): Promise<unknown>;
+    /** `@trackcore/react-native` 0.8.0 and later. */
+    foodPhotos?(images: readonly CapturedPhoto[], options?: RecognizeOptions): Promise<unknown>;
+    /** `@trackcore/react-native` 0.8.0 and later. */
+    fridgePhotos?(images: readonly CapturedPhoto[], options?: RecognizeOptions): Promise<unknown>;
   };
 }
 
@@ -112,7 +123,8 @@ export interface PickerLaunchOptions {
   readonly maxHeight: number;
   readonly quality: number;
   readonly includeBase64: true;
-  readonly selectionLimit: 1;
+  /** 1 for a single photo; the caller's limit for a several-photo pick. */
+  readonly selectionLimit: number;
 }
 
 export type PickerLaunch = (options: PickerLaunchOptions) => Promise<PickerResponse>;
@@ -157,6 +169,18 @@ export class ImagePickerPhotos implements PhotoPicker {
     });
     return photoFromResponse(response);
   }
+
+  async pickMany(options: PickOptions, limit: number): Promise<CapturedPhoto[] | null> {
+    const response = await this.launchLibrary({
+      mediaType: "photo",
+      maxWidth: options.maxWidth,
+      maxHeight: options.maxWidth,
+      quality: options.quality,
+      includeBase64: true,
+      selectionLimit: limit,
+    });
+    return photosFromResponse(response);
+  }
 }
 
 /** Reads a picker response into a photo, `null` on cancel, or throws on a picker error. */
@@ -167,6 +191,21 @@ export function photoFromResponse(response: PickerResponse): CapturedPhoto | nul
   }
   const asset = response.assets?.[0];
   if (asset === undefined) return null;
+  return photoFromAsset(asset);
+}
+
+/** Reads every photo of a several-photo pick, in order; `null` on cancel or an empty selection. */
+export function photosFromResponse(response: PickerResponse): CapturedPhoto[] | null {
+  if (response.didCancel) return null;
+  if (response.errorCode !== undefined) {
+    throw new TrackCorePhotoPermissionError(response.errorCode, response.errorMessage ?? "");
+  }
+  const assets = response.assets ?? [];
+  if (assets.length === 0) return null;
+  return assets.map(photoFromAsset);
+}
+
+function photoFromAsset(asset: PickerAsset): CapturedPhoto {
   if (asset.base64 === undefined || asset.base64 === "") {
     throw new TrackCorePhotoPermissionError("others", "The picker returned a photo without its bytes.");
   }
@@ -292,6 +331,61 @@ export async function captureFridge({ client, source, picker, region, language }
   if (photo === null) return null;
   const typed = jpegOrPng(photo, "fridge.jpg");
   return client.image.fridge(typed, { filename: typed.filename, contentType: typed.contentType, region, language });
+}
+
+/** The most photos one several-photo call picks and sends. The core client takes no more. */
+export const MAX_PHOTOS = 10;
+
+export interface RecognizeManyCaptureOptions {
+  readonly client: CaptureClient;
+  /** How many photos the user may choose, 1 to 10. Default 10. */
+  readonly limit?: number | undefined;
+  /** Defaults to `react-native-image-picker`. */
+  readonly picker?: PhotoPicker | undefined;
+  /** Two-letter region. The provider defaults to US when omitted. */
+  readonly region?: string | undefined;
+  /** Used only when `region` is also set. */
+  readonly language?: string | undefined;
+}
+
+/**
+ * Lets the user choose several meal photos from the gallery and scans them
+ * as one meal.
+ *
+ * Resolves with the core client's `image.foodPhotos` result, or `null` when
+ * the user cancels. Each photo is its own metered scan. The gallery is the
+ * only source: a camera takes one photo at a time, so an app that shoots
+ * several collects them itself and calls `client.image.foodPhotos`.
+ */
+export function captureFoodPhotos(options: RecognizeManyCaptureOptions): Promise<unknown | null> {
+  return captureMany(options, "food");
+}
+
+/** Several fridge photos from the gallery, scanned as one fridge. Same behaviour as {@link captureFoodPhotos}. */
+export function captureFridgePhotos(options: RecognizeManyCaptureOptions): Promise<unknown | null> {
+  return captureMany(options, "fridge");
+}
+
+async function captureMany(
+  { client, limit = MAX_PHOTOS, picker, region, language }: RecognizeManyCaptureOptions,
+  kind: "food" | "fridge",
+): Promise<unknown | null> {
+  if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PHOTOS) {
+    throw new RangeError(`limit must be a whole number from 1 to ${MAX_PHOTOS}.`);
+  }
+  const send = kind === "food" ? client.image.foodPhotos : client.image.fridgePhotos;
+  if (send === undefined) {
+    throw new Error("Scanning several photos needs @trackcore/react-native 0.8.0 or later.");
+  }
+  const chosen = picker ?? new ImagePickerPhotos();
+  if (chosen.pickMany === undefined) {
+    throw new Error("This picker cannot choose several photos: it has no pickMany.");
+  }
+  const photos = await chosen.pickMany(MEAL_PICK, limit);
+  if (photos === null) return null;
+  // Some galleries ignore the limit. Nothing past it is sent.
+  const typed = photos.slice(0, limit).map((photo, at) => jpegOrPng(photo, `${kind}-${at + 1}.jpg`));
+  return send.call(client.image, typed, { region, language });
 }
 
 /** Keeps a JPEG or PNG and names it; refuses anything else by its magic bytes, not its declared type. */

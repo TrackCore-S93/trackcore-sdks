@@ -19,6 +19,22 @@ const meal = await captureFood({ client, source: "gallery", region: "GB" });
 const contents = await captureFridge({ client, source: "camera" });
 ```
 
+From 0.2.0 the gallery can hand over several photos, scanned as one meal or
+one fridge. It needs `@trackcore/react-native` 0.8.0 or later.
+
+```ts
+import { captureFoodPhotos, captureFridgePhotos } from "@trackcore/react-native-capture";
+
+const meal = await captureFoodPhotos({ client, limit: 5, region: "GB" });
+if (meal === null) return;                 // the user cancelled
+meal.items;                                // every photo's foods, in photo order
+meal.failed;                               // how many photos could not be scanned
+```
+
+`limit` is how many photos the user may choose, 1 to 10, and 10 by default.
+Each photo is its own request and its own metered scan. The gallery is the
+only source, because a camera takes one photo at a time.
+
 Each promise resolves with `null` when the user cancels. A denied or
 unavailable camera or photo library rejects with
 `TrackCorePhotoPermissionError`, whose `code` is the picker's own

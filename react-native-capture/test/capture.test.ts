@@ -3,11 +3,14 @@ import {
   TrackCorePhotoFormatError,
   TrackCorePhotoPermissionError,
   captureFood,
+  captureFoodPhotos,
   captureFridge,
+  captureFridgePhotos,
   captureLabel,
   contentTypeFor,
   decodeBase64,
   photoFromResponse,
+  photosFromResponse,
   type CaptureClient,
   type CapturedPhoto,
   type PhotoPicker,
@@ -168,5 +171,113 @@ describe("captureFood and captureFridge", () => {
     const client = clientSpy();
     await expect(captureFridge({ client, source: "camera", picker: pickerOf(null) })).resolves.toBeNull();
     expect(client.sent).toEqual([]);
+  });
+});
+
+describe("captureFoodPhotos and captureFridgePhotos", () => {
+  function manyPicker(photos: CapturedPhoto[] | null): PhotoPicker & { asked: Array<{ maxWidth: number; limit: number }> } {
+    const asked: Array<{ maxWidth: number; limit: number }> = [];
+    return {
+      asked,
+      async pick() {
+        throw new Error("the single-photo picker was used");
+      },
+      async pickMany(options, limit) {
+        asked.push({ maxWidth: options.maxWidth, limit });
+        return photos;
+      },
+    };
+  }
+  function manyClient(): CaptureClient & { batches: Array<{ route: string; images: readonly CapturedPhoto[]; options: unknown }> } {
+    const batches: Array<{ route: string; images: readonly CapturedPhoto[]; options: unknown }> = [];
+    const base = clientSpy();
+    return {
+      batches,
+      label: base.label,
+      image: {
+        ...base.image,
+        async foodPhotos(images, options) {
+          batches.push({ route: "food", images, options });
+          return { status: "ok", result_kind: "food", items: [], photos: [], failed: 0 };
+        },
+        async fridgePhotos(images, options) {
+          batches.push({ route: "fridge", images, options });
+          return { status: "ok", result_kind: "fridge", items: [], photos: [], failed: 0 };
+        },
+      },
+    };
+  }
+  const jpeg = (name: string): CapturedPhoto => ({ bytes: JPEG, filename: name, contentType: "image/jpeg" });
+
+  it("opens the gallery for several photos at meal size and sends them as one scan", async () => {
+    const picker = manyPicker([jpeg("IMG_1.JPG"), { bytes: PNG, filename: "IMG_2.PNG", contentType: "image/png" }]);
+    const client = manyClient();
+    const result = await captureFoodPhotos({ client, picker, limit: 5, region: "GB" });
+    expect(picker.asked).toEqual([{ maxWidth: 512, limit: 5 }]);
+    expect(client.batches).toHaveLength(1);
+    expect(client.batches[0]?.route).toBe("food");
+    expect(client.batches[0]?.images.map((i) => [i.filename, i.contentType])).toEqual([
+      ["food-1.jpg", "image/jpeg"],
+      ["food-2.png", "image/png"],
+    ]);
+    expect(client.batches[0]?.options).toEqual({ region: "GB", language: undefined });
+    expect(result).toMatchObject({ status: "ok", failed: 0 });
+  });
+
+  it("lets the user choose up to ten by default, and sends the fridge route", async () => {
+    const picker = manyPicker([jpeg("a.jpg")]);
+    const client = manyClient();
+    await captureFridgePhotos({ client, picker });
+    expect(picker.asked[0]?.limit).toBe(10);
+    expect(client.batches[0]?.route).toBe("fridge");
+    expect(client.batches[0]?.images[0]?.filename).toBe("fridge-1.jpg");
+  });
+
+  it("sends nothing past the limit when a gallery ignores it", async () => {
+    const picker = manyPicker([jpeg("a.jpg"), jpeg("b.jpg"), jpeg("c.jpg")]);
+    const client = manyClient();
+    await captureFoodPhotos({ client, picker, limit: 2 });
+    expect(client.batches[0]?.images).toHaveLength(2);
+  });
+
+  it("is null when the user cancels, and sends nothing", async () => {
+    const client = manyClient();
+    expect(await captureFoodPhotos({ client, picker: manyPicker(null) })).toBeNull();
+    expect(client.batches).toEqual([]);
+  });
+
+  it("refuses the whole selection when one photo is neither jpeg nor png", async () => {
+    const picker = manyPicker([jpeg("a.jpg"), { bytes: GIF, filename: "b.gif", contentType: "image/gif" }]);
+    const client = manyClient();
+    await expect(captureFoodPhotos({ client, picker })).rejects.toBeInstanceOf(TrackCorePhotoFormatError);
+    expect(client.batches).toEqual([]);
+  });
+
+  it("refuses a limit outside 1 to 10, an older core client, and a picker that cannot pick several", async () => {
+    const client = manyClient();
+    await expect(captureFoodPhotos({ client, picker: manyPicker([]), limit: 0 })).rejects.toBeInstanceOf(RangeError);
+    await expect(captureFoodPhotos({ client, picker: manyPicker([]), limit: 11 })).rejects.toBeInstanceOf(RangeError);
+    await expect(captureFoodPhotos({ client: clientSpy(), picker: manyPicker([jpeg("a.jpg")]) })).rejects.toThrow(/0\.8\.0/);
+    await expect(captureFoodPhotos({ client, picker: pickerOf(jpeg("a.jpg")) })).rejects.toThrow(/pickMany/);
+  });
+
+  it("asks react-native-image-picker for the limit and reads every asset in order", async () => {
+    const launches: Array<{ selectionLimit: number; maxWidth: number }> = [];
+    const picker = new ImagePickerPhotos({
+      launchCamera: async () => {
+        throw new Error("the camera was opened");
+      },
+      launchImageLibrary: async (options) => {
+        launches.push({ selectionLimit: options.selectionLimit, maxWidth: options.maxWidth });
+        return { assets: [{ base64: base64Of(JPEG), fileName: "one.jpg", type: "image/jpeg" }, { base64: base64Of(PNG), fileName: "two.png", type: "image/png" }] };
+      },
+    });
+    const photos = await picker.pickMany({ maxWidth: 512, quality: 0.85 }, 4);
+    expect(launches).toEqual([{ selectionLimit: 4, maxWidth: 512 }]);
+    expect(photos?.map((p) => p.filename)).toEqual(["one.jpg", "two.png"]);
+
+    expect(photosFromResponse({ didCancel: true })).toBeNull();
+    expect(photosFromResponse({ assets: [] })).toBeNull();
+    expect(() => photosFromResponse({ errorCode: "permission" })).toThrow(TrackCorePhotoPermissionError);
   });
 });

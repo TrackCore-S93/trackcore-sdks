@@ -1,6 +1,6 @@
 {
   "name": "@trackcore/react-native-capture",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "TrackCore photo capture for React Native: a nutrition label, a meal or a fridge, from the camera or the gallery, sent through the core client. Optional. Uses react-native-image-picker. The core device SDK does not depend on it.",
   "license": "UNLICENSED",
   "private": true,

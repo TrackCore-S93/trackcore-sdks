@@ -15,6 +15,9 @@ export {
   captureLabel,
   captureFood,
   captureFridge,
+  captureFoodPhotos,
+  captureFridgePhotos,
+  MAX_PHOTOS,
   ImagePickerPhotos,
   TrackCorePhotoPermissionError,
   TrackCorePhotoFormatError,
@@ -22,6 +25,7 @@ export {
   decodeBase64,
   jpegOrPng,
   photoFromResponse,
+  photosFromResponse,
   type CaptureClient,
   type CaptureOptions,
   type CaptureSource,
@@ -33,4 +37,5 @@ export {
   type PickerLaunchOptions,
   type PickerResponse,
   type RecognizeCaptureOptions,
+  type RecognizeManyCaptureOptions,
 } from "./capture";
