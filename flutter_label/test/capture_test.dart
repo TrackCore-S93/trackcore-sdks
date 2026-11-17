@@ -106,7 +106,93 @@ void main() {
     );
     expect(adapter.sent, isEmpty);
   });
+
+  group('captureFoodPhotos and captureFridgePhotos', () {
+    final jpeg = Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9]);
+    final png = Uint8List.fromList([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const found = '{"status":"ok","result_kind":"food","items":[{"label":"rice"}]}';
+
+    TrackCoreClient clientOver(_RecordingAdapter adapter) {
+      final client = TrackCoreClient.publishable(publishableKey: 'tc_pk_test_${'a' * 40}', httpAdapter: adapter);
+      addTearDown(client.close);
+      return client;
+    }
+
+    test('the gallery is asked for several photos at meal size and each is scanned', () async {
+      final adapter = _RecordingAdapter(statusCode: 200, body: found);
+      final gallery = _Gallery([jpeg, png]);
+      final meal = await captureFoodPhotos(client: clientOver(adapter), photos: gallery, limit: 5, region: 'GB');
+
+      expect(gallery.asked, [(limit: 5, maxWidth: 512, imageQuality: 85)]);
+      expect(adapter.sent, hasLength(2));
+      expect(adapter.sent.every((r) => r.uri.path == '/v1/image/food' && r.uri.queryParameters['region'] == 'GB'), isTrue);
+      expect(meal!.status, 'ok');
+      expect(meal.items, hasLength(2));
+      expect(meal.failed, 0);
+    });
+
+    test('ten photos by default, and the fridge route', () async {
+      final adapter = _RecordingAdapter(statusCode: 200, body: found);
+      final gallery = _Gallery([jpeg]);
+      await captureFridgePhotos(client: clientOver(adapter), photos: gallery);
+      expect(gallery.asked.single.limit, 10);
+      expect(adapter.sent.single.uri.path, '/v1/image/fridge');
+    });
+
+    test('nothing past the limit is sent when a gallery ignores it', () async {
+      final adapter = _RecordingAdapter(statusCode: 200, body: found);
+      await captureFoodPhotos(client: clientOver(adapter), photos: _Gallery([jpeg, jpeg, jpeg]), limit: 2);
+      expect(adapter.sent, hasLength(2));
+    });
+
+    test('cancelling sends nothing', () async {
+      final adapter = _RecordingAdapter(statusCode: 200, body: found);
+      expect(await captureFoodPhotos(client: clientOver(adapter), photos: _Gallery(null)), isNull);
+      expect(adapter.sent, isEmpty);
+    });
+
+    test('one photo that is not jpeg or png refuses the whole selection', () async {
+      final adapter = _RecordingAdapter(statusCode: 200, body: found);
+      await expectLater(
+        captureFoodPhotos(client: clientOver(adapter), photos: _Gallery([jpeg, Uint8List.fromList([1, 2, 3, 4])])),
+        throwsA(isA<TrackCoreValidationException>().having((e) => e.code, 'code', TrackCoreErrorCode.unsupportedImageFormat)),
+      );
+      expect(adapter.sent, isEmpty);
+    });
+
+    test('a limit outside 1 to 10 is refused before the gallery opens', () async {
+      final adapter = _RecordingAdapter(statusCode: 200, body: found);
+      final gallery = _Gallery([jpeg]);
+      for (final limit in [0, 11]) {
+        await expectLater(
+          captureFoodPhotos(client: clientOver(adapter), photos: gallery, limit: limit),
+          throwsA(isA<TrackCoreValidationException>().having((e) => e.field, 'field', 'limit')),
+        );
+      }
+      expect(gallery.asked, isEmpty);
+    });
+  });
 }
+
+final class _Gallery implements TrackCoreGalleryPhotos {
+  _Gallery(this.photos);
+
+  final List<Uint8List>? photos;
+  final List<({int limit, int maxWidth, int imageQuality})> asked = [];
+
+  @override
+  Future<List<TrackCoreLabelPhoto>?> pickMany({
+    required int limit,
+    int maxWidth = 2000,
+    int imageQuality = 90,
+  }) async {
+    asked.add((limit: limit, maxWidth: maxWidth, imageQuality: imageQuality));
+    return photos == null
+        ? null
+        : [for (final bytes in photos!) TrackCoreLabelPhoto(bytes: bytes, filename: 'IMG.JPG', contentType: 'image/jpeg')];
+  }
+}
+
 
 final class _Cancelled implements TrackCoreLabelPhotos {
   @override

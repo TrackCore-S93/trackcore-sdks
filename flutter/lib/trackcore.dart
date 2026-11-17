@@ -32,7 +32,7 @@ export 'src/api/capabilities_api.dart' show TrackCoreCapabilitiesApi;
 export 'src/api/diary_api.dart' show TrackCoreDiaryApi;
 export 'src/api/foods_api.dart' show TrackCoreFoodsApi;
 export 'src/api/health_api.dart' show HealthRecordInput, TrackCoreHealthApi;
-export 'src/api/image_api.dart' show TrackCoreImageApi;
+export 'src/api/image_api.dart' show PhotoScan, PhotosRecognition, TrackCoreImageApi;
 export 'src/api/label_api.dart' show TrackCoreLabelApi;
 export 'src/api/nlp_api.dart' show TrackCoreNlpApi;
 export 'src/api/nutrition_api.dart' show TrackCoreNutritionApi;

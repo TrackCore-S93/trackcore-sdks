@@ -4,7 +4,7 @@ description: >-
   TrackCore label capture for Flutter. Optional. Take a photo or pick one
   from the gallery, then send it through the core SDK. The core SDK does not
   depend on this package, so an app that never reads a label links no picker.
-version: 0.1.0
+version: 0.2.0
 repository: https://github.com/TrackCore-S93/trackcore-sdk-flutter
 issue_tracker: https://github.com/TrackCore-S93/trackcore-sdk-flutter/issues
 

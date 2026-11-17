@@ -6,6 +6,24 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.7.0] - 2026-11-17
+
+### Added
+
+- `image.foodPhotos(photos)` and `image.fridgePhotos(photos)` scan several
+  photos as one meal or one fridge and return a `PhotosRecognition`: every
+  photo's foods in `items`, in photo order, and one `PhotoScan` per photo.
+  The API takes one photo per request, so each photo is its own request and
+  its own metered scan. A photo that fails is reported and the rest are
+  kept; the call throws only when every photo failed. Up to ten photos,
+  `concurrency` 1 to 4, default 2.
+
+### Changed
+
+- A meal or fridge photo may now be up to 10 MiB. The server resizes one
+  over about 750 KB before recognition, so a camera file can be sent as it
+  is. No change in this package; the 413 it used to get is gone.
+
 ## [0.6.0] - 2026-11-16
 
 ### Added

@@ -61,8 +61,22 @@ abstract interface class TrackCoreLabelPhotos {
   });
 }
 
+/// Something that can produce several photos from the gallery.
+///
+/// A separate interface from [TrackCoreLabelPhotos], so a picker written
+/// for one photo keeps compiling.
+abstract interface class TrackCoreGalleryPhotos {
+  /// Opens the gallery for up to [limit] photos and returns them in the
+  /// order the user chose, or null if the user cancels.
+  Future<List<TrackCoreLabelPhoto>?> pickMany({
+    required int limit,
+    int maxWidth = 2000,
+    int imageQuality = 90,
+  });
+}
+
 /// The default picker: camera or gallery, via `image_picker`.
-final class ImagePickerLabelPhotos implements TrackCoreLabelPhotos {
+final class ImagePickerLabelPhotos implements TrackCoreLabelPhotos, TrackCoreGalleryPhotos {
   /// Creates a picker. [picker] is injectable in tests.
   ImagePickerLabelPhotos({ImagePicker? picker}) : _picker = picker ?? ImagePicker();
 
@@ -87,6 +101,39 @@ final class ImagePickerLabelPhotos implements TrackCoreLabelPhotos {
         filename: name,
         contentType: trackCoreLabelContentType(mimeType: file.mimeType, filename: name),
       );
+    } on PlatformException catch (error) {
+      throw TrackCoreLabelPermissionException(error.code, error.message ?? '');
+    }
+  }
+
+  @override
+  Future<List<TrackCoreLabelPhoto>?> pickMany({
+    required int limit,
+    int maxWidth = 2000,
+    int imageQuality = 90,
+  }) async {
+    // `image_picker` refuses a several-photo pick limited to one.
+    if (limit < 2) {
+      final one = await pick(TrackCoreLabelSource.gallery, maxWidth: maxWidth, imageQuality: imageQuality);
+      return one == null ? null : [one];
+    }
+    try {
+      final files = await _picker.pickMultiImage(
+        maxWidth: maxWidth.toDouble(),
+        imageQuality: imageQuality,
+        limit: limit,
+      );
+      if (files.isEmpty) return null;
+      final photos = <TrackCoreLabelPhoto>[];
+      for (final file in files) {
+        final name = file.name.trim().isEmpty ? 'photo.jpg' : file.name.trim();
+        photos.add(TrackCoreLabelPhoto(
+          bytes: await file.readAsBytes(),
+          filename: name,
+          contentType: trackCoreLabelContentType(mimeType: file.mimeType, filename: name),
+        ));
+      }
+      return photos;
     } on PlatformException catch (error) {
       throw TrackCoreLabelPermissionException(error.code, error.message ?? '');
     }
@@ -184,6 +231,63 @@ Future<Map<String, Object?>?> captureFridge({
     region: region,
     language: language,
   );
+}
+
+/// Lets the user choose several meal photos from the gallery and scans them
+/// as one meal.
+///
+/// Returns the core client's `image.foodPhotos` result, or null when the
+/// user cancels. Each photo is its own metered scan. [limit] is how many
+/// photos the user may choose, 1 to 10.
+///
+/// The gallery is the only source: a camera takes one photo at a time, so
+/// an app that shoots several collects them itself and calls
+/// `client.image.foodPhotos`. A photo that is not JPEG or PNG refuses the
+/// whole selection before a request is sent.
+Future<PhotosRecognition?> captureFoodPhotos({
+  required TrackCoreClient client,
+  TrackCoreGalleryPhotos? photos,
+  int limit = TrackCoreImageApi.maxPhotosPerCall,
+  String? region,
+  String? language,
+}) async {
+  final picked = await _pickMany(photos, limit);
+  if (picked == null) return null;
+  return client.image.foodPhotos(picked, region: region, language: language);
+}
+
+/// Several fridge photos from the gallery, scanned as one fridge.
+///
+/// Same behaviour as [captureFoodPhotos]. The route is
+/// `POST /v1/image/fridge`.
+Future<PhotosRecognition?> captureFridgePhotos({
+  required TrackCoreClient client,
+  TrackCoreGalleryPhotos? photos,
+  int limit = TrackCoreImageApi.maxPhotosPerCall,
+  String? region,
+  String? language,
+}) async {
+  final picked = await _pickMany(photos, limit);
+  if (picked == null) return null;
+  return client.image.fridgePhotos(picked, region: region, language: language);
+}
+
+Future<List<Uint8List>?> _pickMany(TrackCoreGalleryPhotos? photos, int limit) async {
+  if (limit < 1 || limit > TrackCoreImageApi.maxPhotosPerCall) {
+    throw const TrackCoreValidationException(
+      'limit must be from 1 to ${TrackCoreImageApi.maxPhotosPerCall}.',
+      code: TrackCoreErrorCode.invalidRequest,
+      field: 'limit',
+    );
+  }
+  final picked = await (photos ?? ImagePickerLabelPhotos()).pickMany(
+    limit: limit,
+    maxWidth: 512,
+    imageQuality: 85,
+  );
+  if (picked == null || picked.isEmpty) return null;
+  // Some galleries ignore the limit. Nothing past it is sent.
+  return [for (final photo in picked.take(limit)) _jpegOrPng(photo, 'photo.jpg').bytes];
 }
 
 TrackCoreLabelPhoto _jpegOrPng(TrackCoreLabelPhoto photo, String fallbackName) {
