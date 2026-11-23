@@ -189,6 +189,43 @@ final medium = food.servingById('fs:35718:32915')!;   // 72 kcal, 138.000 g
 final hundred = food.servings.firstWhere((s) => s.isMetricDefault); // 52 kcal
 ```
 
+### Showing a food's units: `measurements`
+
+`food.servings` is every portion the provider publishes, in the provider's
+words. `food.measurements` is the same food as the row of chips an Edit food
+screen shows: grams, millilitres where the provider states a volume, ounces,
+then the food's own portions. One `Measurement` per unit, a short `label`,
+sized to one whole unit, in display order.
+
+```dart
+final chips = food.measurements.take(5).toList();          // already in display order
+final picked = chips.firstWhere((m) => m.isDefault);       // the one to open on
+final amount = TcDecimal.parse(amountController.text);     // starts at picked.defaultAmount
+
+await client.diary.log(
+  foodId: food.foodId,
+  selectedServingId: picked.servingId,
+  consumedQuantity: picked.consumedQuantityFor(amount),
+  timezone: timezone,
+);
+```
+
+Always go through `consumedQuantityFor`. It is the amount times
+`consumedQuantityPerUnit`, rounded to the four decimals the diary stores, in
+exact decimal arithmetic. The factor is 1 on most entries and not on all: a
+`100 g` serving the provider counts as one logs a gram as `0.01`, so sending
+the typed amount would log a hundred times too much. It is a quantity, not a
+nutrient; the rule above stands.
+
+`label` is the chip text (`g`, `ml`, `oz`, `small`, `cup cooked`) and `detail`
+is the rest of the provider's wording, or `null`. `kind` says whether to take
+any amount (`weight`, `volume`) or a count (`portion`). `weightG` and
+`volumeMl` are what one unit weighs or holds, `null` where the provider does
+not say. `nutrition` is for one unit, unrounded.
+
+Millilitres are listed only where the provider states a volume. A drink
+published only by weight has grams and no millilitres.
+
 ### Three states, kept apart
 
 ```dart

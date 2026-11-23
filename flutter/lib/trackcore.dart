@@ -107,6 +107,7 @@ export 'src/models/enums.dart'
         BarcodeStatus,
         FoodDataQuality,
         FoodType,
+        MeasurementKind,
         MetricUnit,
         NutrientUnit,
         ProvenanceSource,
@@ -114,7 +115,7 @@ export 'src/models/enums.dart'
         ReconciliationReason,
         WireEnum;
 export 'src/models/food.dart'
-    show EnergyReconciliation, Food, Provenance, Serving;
+    show EnergyReconciliation, Food, Measurement, Provenance, Serving;
 export 'src/models/health.dart'
     show
         DayCounter,

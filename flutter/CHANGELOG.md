@@ -6,6 +6,30 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.8.0] - 2026-11-23
+
+### Added
+
+- `Food.measurements`: the serving list as an app shows it. One
+  `Measurement` per unit, in display order: grams, millilitres where the
+  provider states a volume, ounces, then the food's own portions. Each has a
+  short `label`, the rest of the provider's wording in `detail`, a `kind`
+  (`MeasurementKind.weight`, `volume` or `portion`), what one unit weighs or
+  holds, a `defaultAmount` to open on, and the nutrition for one unit.
+  `Food.servings` is unchanged and still complete.
+- `Measurement.consumedQuantityFor(amount)`: the `consumedQuantity` that logs
+  an amount of a measurement, in exact decimal arithmetic, rounded to the four
+  decimals the diary stores. Use it rather than sending the amount. The factor
+  behind it is 1 on most entries and not on all: a `100 g` serving the
+  provider counts as one logs a gram as 0.01.
+
+### Changed
+
+- A volume the provider weighed is now described by the volume. Orange
+  juice's `100 ml` serving used to arrive as `105.162 g`; it arrives as
+  `100 ml`, with the same id, weight and nutrition. A server change, with no
+  change in this package.
+
 ## [0.7.0] - 2026-11-17
 
 ### Added

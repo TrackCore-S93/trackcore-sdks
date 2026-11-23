@@ -331,7 +331,7 @@ packages:
       path: "../flutter"
       relative: true
     source: path
-    version: "0.7.0"
+    version: "0.8.0"
   typed_data:
     dependency: transitive
     description:

@@ -29,9 +29,13 @@ import 'support/fixtures.dart';
 const Map<String, Set<String>> modelKeys = {
   'Food': {
     'food_id', 'food_type', 'name', 'brand', 'servings', 'default_serving_id',
-    'data_quality', 'ingredients', 'directions', 'recipe_servings',
-    'energy_reconciliation', 'tolerance_version', 'provenance', 'updated_at',
-    'etag',
+    'measurements', 'data_quality', 'ingredients', 'directions',
+    'recipe_servings', 'energy_reconciliation', 'tolerance_version',
+    'provenance', 'updated_at', 'etag',
+  },
+  'Measurement': {
+    'label', 'detail', 'kind', 'serving_id', 'consumed_quantity_per_unit',
+    'default_amount', 'weight_g', 'volume_ml', 'is_default', 'nutrition',
   },
   'Serving': {
     'serving_id', 'serving_id_version', 'description', 'household_unit',

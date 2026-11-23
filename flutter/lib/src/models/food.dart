@@ -286,6 +286,163 @@ final class Serving {
   String toString() => 'Serving($servingId, "$description")';
 }
 
+/// One unit an end user can pick for a food, sized to **one of it**: a gram, a
+/// millilitre, an ounce, a slice, a cup.
+///
+/// [Food.measurements] is the serving list as an app shows it: one entry per
+/// unit, a short [label], whole portions, in display order. [Food.servings]
+/// stays the provider's complete list.
+///
+/// ## Logging one
+///
+/// ```dart
+/// final picked = food.measurements.firstWhere((m) => m.isDefault);
+/// await client.diary.log(
+///   foodId: food.foodId,
+///   selectedServingId: picked.servingId,
+///   consumedQuantity: picked.consumedQuantityFor(TcDecimal.parse('150')),
+///   timezone: timezone,
+/// );
+/// ```
+///
+/// Always go through [consumedQuantityFor]. The quantity is the amount times
+/// [consumedQuantityPerUnit], and that factor is 1 on most entries and not on
+/// all: a `100 g` serving the provider counts as one logs a gram as 0.01.
+final class Measurement {
+  /// Creates a measurement.
+  const Measurement({
+    required this.label,
+    required this.kind,
+    required this.servingId,
+    required this.consumedQuantityPerUnit,
+    required this.defaultAmount,
+    required this.isDefault,
+    required this.nutrition,
+    this.detail,
+    this.weightG,
+    this.volumeMl,
+  });
+
+  /// Reads one `measurements[]` entry.
+  ///
+  /// Throws [TrackCoreProtocolException] if `consumed_quantity_per_unit` is
+  /// missing: the contract requires it, and defaulting it to 1 would log a
+  /// hundred times too much on the foods where it is 0.01.
+  factory Measurement.fromJson(Map<String, Object?> json) {
+    final perUnit = json['consumed_quantity_per_unit'];
+    if (perUnit is! TcDecimal) {
+      throw const TrackCoreProtocolException(
+        'a measurement arrived without consumed_quantity_per_unit, '
+        'which the contract requires',
+        httpStatus: 200,
+      );
+    }
+    return Measurement(
+      label: json['label'] as String? ?? '',
+      detail: json['detail'] as String?,
+      kind: MeasurementKind.fromWireName(json['kind'] as String?),
+      servingId: json['serving_id'] as String? ?? '',
+      consumedQuantityPerUnit: perUnit,
+      defaultAmount: switch (json['default_amount']) {
+        final TcDecimal amount => amount,
+        _ => TcDecimal.fromInt(1),
+      },
+      weightG: json['weight_g'] as TcDecimal?,
+      volumeMl: json['volume_ml'] as TcDecimal?,
+      isDefault: json['is_default'] as bool? ?? false,
+      nutrition: switch (json['nutrition']) {
+        final Map<String, Object?> n => NutritionDocument.fromJson(n),
+        _ => NutritionDocument.empty,
+      },
+    );
+  }
+
+  /// The scale of the diary's `consumed_quantity`.
+  static const int _quantityPlaces = 4;
+
+  /// The short name for a chip: `g`, `ml`, `oz`, or the head of the
+  /// provider's wording (`small`, `cup cooked`).
+  final String label;
+
+  /// The rest of the provider's wording, or `null` when [label] is all there
+  /// was: `yield after cooking, bone removed`.
+  final String? detail;
+
+  /// Whether this is a weight, a volume or a counted portion.
+  final MeasurementKind kind;
+
+  /// The serving to log against. Several measurements may share one: `g` and
+  /// `oz` are the same serving.
+  final String servingId;
+
+  /// The diary's `consumed_quantity` for one of this unit.
+  ///
+  /// Use [consumedQuantityFor] rather than multiplying by hand.
+  final TcDecimal consumedQuantityPerUnit;
+
+  /// The amount to start from when this entry is picked: 100 for `g` and `ml`
+  /// as a rule, 1 for a portion.
+  final TcDecimal defaultAmount;
+
+  /// What one of the unit weighs in grams, or `null` where the provider
+  /// states no weight.
+  final TcDecimal? weightG;
+
+  /// What one of the unit holds in millilitres, or `null` where the provider
+  /// states no volume.
+  final TcDecimal? volumeMl;
+
+  /// `true` on exactly one entry of a food, the first.
+  final bool isDefault;
+
+  /// The nutrition for **one** of the unit, unrounded: a gram of chicken
+  /// breast is 1.95 kcal.
+  final NutritionDocument nutrition;
+
+  /// The `consumedQuantity` that logs [amount] of this measurement.
+  ///
+  /// [amount] is what the end user typed in this unit: 150 for 150 g, 2 for
+  /// two slices. The result is [amount] times [consumedQuantityPerUnit],
+  /// rounded half up to the four decimals the diary stores, in exact decimal
+  /// arithmetic.
+  ///
+  /// This is a quantity, not a nutrient. No nutrient is multiplied on the
+  /// client; what the entry is worth is worked out by the server.
+  ///
+  /// Throws [ArgumentError] when [amount] is not positive, or is so small
+  /// that it rounds to nothing at four decimals.
+  TcDecimal consumedQuantityFor(TcDecimal amount) {
+    if (amount.isNegative || amount.isZero) {
+      throw ArgumentError.value(amount, 'amount', 'must be positive');
+    }
+    var unscaled = amount.unscaled * consumedQuantityPerUnit.unscaled;
+    var scale = amount.scale + consumedQuantityPerUnit.scale;
+    if (scale > _quantityPlaces) {
+      final divisor = BigInt.from(10).pow(scale - _quantityPlaces);
+      final remainder = unscaled.remainder(divisor);
+      unscaled = unscaled ~/ divisor;
+      if (remainder * BigInt.two >= divisor) unscaled += BigInt.one;
+      scale = _quantityPlaces;
+    }
+    if (unscaled <= BigInt.zero) {
+      throw ArgumentError.value(
+        amount,
+        'amount',
+        'is too small to log: less than 0.0001 of the serving',
+      );
+    }
+    final ten = BigInt.from(10);
+    while (scale > 0 && unscaled.remainder(ten) == BigInt.zero) {
+      unscaled = unscaled ~/ ten;
+      scale--;
+    }
+    return TcDecimal.fromUnscaled(unscaled, scale);
+  }
+
+  @override
+  String toString() => 'Measurement($label, $servingId)';
+}
+
 /// A food, with every serving the provider publishes.
 ///
 /// DM-F6: all four [FoodType] values return the **same JSON shape**, and every
@@ -307,6 +464,7 @@ final class Food {
     required this.dataQuality,
     required this.provenance,
     required this.updatedAt,
+    this.measurements = const <Measurement>[],
     this.brand,
     this.defaultServingId,
     this.ingredients,
@@ -327,6 +485,12 @@ final class Food {
               list.map((s) => Serving.fromJson(s! as Map<String, Object?>)),
             ),
           _ => const <Serving>[],
+        },
+        measurements: switch (json['measurements']) {
+          final List<Object?> list => List.unmodifiable(
+              list.map((m) => Measurement.fromJson(m! as Map<String, Object?>)),
+            ),
+          _ => const <Measurement>[],
         },
         dataQuality:
             FoodDataQuality.fromWireName(json['data_quality'] as String?),
@@ -386,6 +550,13 @@ final class Food {
 
   /// A hint for which serving to preselect. **Never a restriction** (DM-S1).
   final String? defaultServingId;
+
+  /// The serving list as an app shows it, in display order: take the first
+  /// few. One entry per unit, short names, whole portions.
+  ///
+  /// Empty only where [servings] is, and on a food snapshot stored before the
+  /// field existed.
+  final List<Measurement> measurements;
 
   /// How usable this food's data is.
   final FoodDataQuality dataQuality;

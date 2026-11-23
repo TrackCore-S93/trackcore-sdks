@@ -160,6 +160,33 @@ enum MetricUnit implements WireEnum {
       value == null ? null : _lookup(MetricUnit.values, value, MetricUnit.unknown);
 }
 
+/// What sort of unit a `Measurement` is.
+///
+/// [weight] and [volume] take any amount, so an app asks for a number.
+/// A [portion] is one of the food's own units, counted.
+enum MeasurementKind implements WireEnum {
+  /// Grams or ounces.
+  weight('weight'),
+
+  /// Millilitres.
+  volume('volume'),
+
+  /// One of the food's own units: a slice, a cup, a medium one.
+  portion('portion'),
+
+  /// A kind this build of the SDK does not know.
+  unknown('');
+
+  const MeasurementKind(this.wireName);
+
+  @override
+  final String wireName;
+
+  /// Reads a wire value.
+  static MeasurementKind fromWireName(String? value) =>
+      _lookup(MeasurementKind.values, value, MeasurementKind.unknown);
+}
+
 /// Which provider a food came from.
 enum ProvenanceSource implements WireEnum {
   /// FatSecret, via `food-api`.
