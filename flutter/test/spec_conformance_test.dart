@@ -28,8 +28,9 @@ import 'support/fixtures.dart';
 /// exactly the signal we want when a field is added.
 const Map<String, Set<String>> modelKeys = {
   'Food': {
-    'food_id', 'food_type', 'name', 'brand', 'servings', 'default_serving_id',
-    'measurements', 'data_quality', 'ingredients', 'directions',
+    'food_id', 'food_type', 'name', 'brand', 'image_url', 'servings',
+    'default_serving_id', 'measurements', 'data_quality', 'ingredients',
+    'directions',
     'recipe_servings', 'energy_reconciliation', 'tolerance_version',
     'provenance', 'updated_at', 'etag',
   },
@@ -57,6 +58,7 @@ const Map<String, Set<String>> modelKeys = {
     'total_results', 'has_more', 'results',
   },
   'BatchReadResult': {'found', 'missing'},
+  'OwnFoodPage': {'external_id', 'foods', 'next_cursor', 'environment'},
   'BarcodeLookup': {
     'barcode', 'barcode_format', 'status', 'food', 'resolved_by',
     'suggestion_url',

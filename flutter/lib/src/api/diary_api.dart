@@ -8,6 +8,8 @@ import '../http/transport.dart';
 import '../json/tc_decimal.dart';
 import '../json/tc_json.dart';
 import '../models/diary.dart';
+import '../models/enums.dart';
+import '../models/food.dart';
 
 
 /// The diary surface.
@@ -367,6 +369,36 @@ final class TrackCoreDiaryApi {
       if (limit != null) 'limit': '$limit',
     });
     return OwnFoodSearchResults.fromJson(result.body);
+  }
+
+  /// `GET /v1/diary/foods` — every food the end user made, newest first.
+  ///
+  /// No search term, so this is the list a "My foods" screen shows before
+  /// anybody has typed anything. Custom foods and recipes together; pass
+  /// [type] as [FoodType.customFood] or [FoodType.recipe] to list one kind.
+  ///
+  /// **Each food is whole**: the same [Food] that `foods.get` returns, with
+  /// its servings, nutrition and measurements.
+  ///
+  /// [limit] is 1 to 50; the server's default is 10. Page with the cursor:
+  /// pass a page's `nextCursor` back as [cursor]. It is `null` on the last
+  /// page. A food created or deleted between two pages neither repeats a row
+  /// nor skips one.
+  Future<OwnFoodPage> listOwnFoods({
+    int? limit,
+    String? cursor,
+    FoodType? type,
+  }) async {
+    if (type != null && type != FoodType.customFood && type != FoodType.recipe) {
+      throw ArgumentError.value(
+          type, 'type', 'An end user makes custom foods and recipes only');
+    }
+    final result = await _transport.get('/v1/diary/foods', query: {
+      if (limit != null) 'limit': '$limit',
+      if (cursor != null) 'cursor': cursor,
+      if (type != null) 'type': type.wireName,
+    });
+    return OwnFoodPage.fromJson(result.body);
   }
 
   /// `PUT /v1/diary/goal` — set the end user's daily targets.

@@ -6,6 +6,33 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.9.0] - 2026-11-23
+
+### Added
+
+- `diary.listOwnFoods({limit, cursor, type})`: every food the end user made,
+  custom foods and recipes together, newest first, with no search term. Each
+  one is a whole `Food`, servings and measurements included, so a "My foods"
+  row needs no second read. Returns an `OwnFoodPage`; pass its `nextCursor`
+  back as `cursor` for the next page. It is `null` on the last page.
+- `ownFoods.updateCustom(foodId, ...)`: change a custom food after it was
+  saved. Only what is passed changes. `removeBrand` and `removeImage` remove
+  a brand or a photo. `servings` is the whole list: a `CustomServing` with the
+  `servingId` it already has keeps that id, one without is new, and one left
+  out is removed. Entries already in the diary keep the numbers they were
+  logged with. A recipe cannot be edited this way.
+- `Food.imageUrl` and `createCustom(imageUrl: ...)`: an `https` link to a
+  photo of a custom food, hosted by you. TrackCore keeps the link and returns
+  it with the food. It stores no image.
+- `CustomServing.servingId`, read by `updateCustom` only.
+
+### Changed
+
+- `foods.batch` now finds an end user's own foods. With an end user set, an
+  id that is one of their custom foods or recipes comes back in `found`
+  beside the catalogue's. It used to come back in `missing`. A server change,
+  with no change to this SDK's API.
+
 ## [0.8.0] - 2026-11-23
 
 ### Added

@@ -93,6 +93,7 @@ export 'src/models/diary.dart'
         DiaryRangeDay,
         LoggedFood,
         MealFlags,
+        OwnFoodPage,
         OwnFoodSearchResult,
         OwnFoodSearchResults,
         SessionToken;

@@ -466,6 +466,7 @@ final class Food {
     required this.updatedAt,
     this.measurements = const <Measurement>[],
     this.brand,
+    this.imageUrl,
     this.defaultServingId,
     this.ingredients,
     this.directions,
@@ -504,6 +505,7 @@ final class Food {
         },
         updatedAt: json['updated_at'] as String? ?? '',
         brand: json['brand'] as String?,
+        imageUrl: json['image_url'] as String?,
         defaultServingId: json['default_serving_id'] as String?,
         ingredients: switch (json['ingredients']) {
           final List<Object?> list =>
@@ -542,6 +544,14 @@ final class Food {
   ///
   /// Never `''`: upstream sends an empty string and that is absence.
   final String? brand;
+
+  /// An `https` link to a photo of the food, or `null`.
+  ///
+  /// Only a food the end user made can carry one, set by
+  /// `ownFoods.createCustom` or `ownFoods.updateCustom`; a catalogue food is
+  /// always `null`. A link only: whoever created the food hosts the photo, and
+  /// TrackCore returns the address exactly as it was given.
+  final String? imageUrl;
 
   /// **Every** portion the provider publishes (DM-S1).
   ///

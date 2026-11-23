@@ -45,10 +45,15 @@ final class TrackCoreOwnFoodApi {
   /// description, a positive `baseQuantity` — how many of that serving its
   /// nutrition describes, never how many the end user ate (P-004) — and a
   /// nutrition map keyed by nutrient code.
+  ///
+  /// [imageUrl] is an `https` link to a photo of the food that you host.
+  /// TrackCore keeps the link and returns it as `Food.imageUrl`; it stores no
+  /// image and never fetches this one.
   Future<Food> createCustom({
     required String name,
     required List<CustomServing> servings,
     String? brand,
+    String? imageUrl,
     String? defaultServingId,
   }) async {
     final result = await _transport.post(
@@ -57,9 +62,71 @@ final class TrackCoreOwnFoodApi {
       body: _encode(<String, Object?>{
         'name': name,
         'brand': brand,
+        if (imageUrl != null) 'image_url': imageUrl,
         if (defaultServingId != null) 'default_serving_id': defaultServingId,
         'servings': servings.map((s) => s.toJson()).toList(growable: false),
       }),
+    );
+    return Food.fromJson(result.body);
+  }
+
+  /// `PATCH /v1/foods/custom/{food_id}` — change a custom food after it was
+  /// saved, and get it back as it now is.
+  ///
+  /// **Only what you pass changes.** `updateCustom(id, name: 'Protein bar')`
+  /// moves the name and nothing else.
+  ///
+  /// A brand or a photo is removed with [removeBrand] or [removeImage],
+  /// because in Dart a `null` argument and an argument that was not passed
+  /// are the same thing and only one of them should remove anything.
+  ///
+  /// [servings] is **the whole list, in the order to show it**. A serving that
+  /// carries the `servingId` it already has keeps that id; one without is new;
+  /// one the food had that is not in the list is removed. [defaultServingId]
+  /// must be one of the servings the food has once the edit is applied.
+  ///
+  /// Diary entries already logged keep the numbers they were logged with: an
+  /// entry stores a copy of the food (P-002). A recipe that uses the food
+  /// keeps the nutrition it was computed with.
+  ///
+  /// A recipe cannot be edited here (`400 recipe_not_editable`).
+  ///
+  /// Throws [ArgumentError] when nothing is passed to change, or when a value
+  /// is passed together with the flag that removes it.
+  Future<Food> updateCustom(
+    String foodId, {
+    String? name,
+    String? brand,
+    bool removeBrand = false,
+    String? imageUrl,
+    bool removeImage = false,
+    List<CustomServing>? servings,
+    String? defaultServingId,
+  }) async {
+    if (brand != null && removeBrand) {
+      throw ArgumentError('Pass a brand or removeBrand, not both');
+    }
+    if (imageUrl != null && removeImage) {
+      throw ArgumentError('Pass an imageUrl or removeImage, not both');
+    }
+    final body = <String, Object?>{
+      if (name != null) 'name': name,
+      if (brand != null || removeBrand) 'brand': brand,
+      if (imageUrl != null || removeImage) 'image_url': imageUrl,
+      if (servings != null)
+        'servings': servings.map((s) => s.toJson()).toList(growable: false),
+      if (defaultServingId != null) 'default_serving_id': defaultServingId,
+    };
+    if (body.isEmpty) {
+      // Caught here so it fails at the call site and not after a round trip.
+      throw ArgumentError(
+          'Nothing to change: pass a name, a brand, an imageUrl, servings or a defaultServingId');
+    }
+    final result = await _transport.post(
+      '/v1/foods/custom/${Uri.encodeComponent(foodId)}',
+      method: 'PATCH',
+      contentType: 'application/json',
+      body: _encode(body),
     );
     return Food.fromJson(result.body);
   }
@@ -122,6 +189,7 @@ final class CustomServing {
     required this.description,
     required this.baseQuantity,
     required this.nutrition,
+    this.servingId,
     this.householdUnit,
     this.metricAmount,
     this.metricUnit,
@@ -129,6 +197,11 @@ final class CustomServing {
     this.isMetricDefault = false,
     this.carbohydrateBasis,
   });
+
+  /// **For an edit only.** In `updateCustom` it says which of the food's
+  /// servings this one replaces, and that serving keeps its id. Leave it null
+  /// for a serving that is new. `createCustom` ignores it.
+  final String? servingId;
 
   /// What a person would call this portion: "1 slice", "100 g".
   final String description;
@@ -167,6 +240,7 @@ final class CustomServing {
 
   /// The wire form.
   Map<String, Object?> toJson() => <String, Object?>{
+        if (servingId != null) 'serving_id': servingId,
         'description': description,
         'base_quantity': baseQuantity,
         'nutrition': nutrition,

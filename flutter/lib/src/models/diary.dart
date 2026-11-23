@@ -731,6 +731,49 @@ final class OwnFoodSearchResult {
   final String updatedAt;
 }
 
+/// `GET /v1/diary/foods`: one page of the foods an end user made.
+///
+/// Each food is whole: the same [Food] a food read returns, with its servings,
+/// nutrition and measurements. A row needs no second read.
+final class OwnFoodPage {
+  /// Creates a page.
+  const OwnFoodPage({
+    required this.externalId,
+    required this.foods,
+    required this.environment,
+    this.nextCursor,
+  });
+
+  /// Reads the response.
+  factory OwnFoodPage.fromJson(Map<String, Object?> json) => OwnFoodPage(
+        externalId: json['external_id'] as String? ?? '',
+        foods: List.unmodifiable([
+          for (final item in (json['foods'] as List<Object?>?) ?? const <Object?>[])
+            if (item is Map<String, Object?>) Food.fromJson(item),
+        ]),
+        nextCursor: json['next_cursor'] as String?,
+        environment: json['environment'] as String? ?? '',
+      );
+
+  /// The end user.
+  final String externalId;
+
+  /// The foods, newest first.
+  final List<Food> foods;
+
+  /// Pass it back as `cursor` for the next page. **`null` on the last page.**
+  ///
+  /// A page can be full and still be the last one, so check this and not how
+  /// many foods came back.
+  final String? nextCursor;
+
+  /// Whether another page exists.
+  bool get hasMore => nextCursor != null;
+
+  /// `test` or `live`.
+  final String environment;
+}
+
 /// `GET /v1/diary/foods/search`: the end user's own foods that match.
 final class OwnFoodSearchResults {
   /// Creates a result set.

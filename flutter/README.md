@@ -226,6 +226,59 @@ not say. `nutrition` is for one unit, unrounded.
 Millilitres are listed only where the provider states a volume. A drink
 published only by weight has grams and no millilitres.
 
+### My foods: list, edit, photo
+
+`diary.listOwnFoods` is every food the end user made, custom foods and recipes
+together, newest first. It needs no search term, so it is what a "My foods"
+screen shows before anybody types.
+
+```dart
+var page = await client.diary.listOwnFoods(limit: 10);
+show(page.foods);                                   // whole foods, measurements included
+
+while (page.hasMore) {                              // nextCursor is null on the last page
+  page = await client.diary.listOwnFoods(limit: 10, cursor: page.nextCursor);
+  show(page.foods);
+}
+```
+
+Each food is the same `Food` that `foods.get` returns, with its servings,
+nutrition and `measurements`, so a row needs no second read. Pass
+`type: FoodType.customFood` or `FoodType.recipe` to list one kind.
+
+`foods.batch` finds these foods too: an id that is one of the end user's own
+comes back in `found`, beside the catalogue's.
+
+`ownFoods.updateCustom` changes a custom food after it was saved. Only what you
+pass changes.
+
+```dart
+await client.ownFoods.updateCustom(food.foodId, name: 'Protein bar');
+await client.ownFoods.updateCustom(food.foodId, removeBrand: true);
+
+await client.ownFoods.updateCustom(
+  food.foodId,
+  servings: [
+    CustomServing(
+      servingId: food.servings.first.servingId,       // keeps its id
+      description: '1 bar',
+      baseQuantity: TcDecimal.parse('1'),
+      nutrition: nutrition,
+    ),
+    CustomServing(description: 'half bar', baseQuantity: TcDecimal.parse('1'), nutrition: half),
+  ],
+);
+```
+
+`servings` is the whole list. A serving passed with its `servingId` keeps that
+id, one without is new, and one left out is removed. Entries already in the
+diary keep the numbers they were logged with. A recipe cannot be edited this
+way.
+
+A food can carry a photo link. Upload the photo to your own storage, then pass
+its `https` address as `imageUrl` to `createCustom` or `updateCustom`. It comes
+back as `food.imageUrl`. TrackCore stores the link, not the image.
+
 ### Three states, kept apart
 
 ```dart
