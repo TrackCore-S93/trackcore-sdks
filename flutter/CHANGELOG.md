@@ -6,6 +6,25 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.10.0] - 2026-11-24
+
+### Added
+
+- `nlp.fromSpeech(..., context: ...)` and `nlp.search(..., context: ...)`:
+  let the user add to a meal or change it by speaking again ("and a banana",
+  "make that two eggs", "remove the chicken breast"). `context` is what they
+  have said so far, which is the previous result's `text`. Only the new
+  recording is transcribed, and `items` is the whole meal after the change:
+  "2 eggs", then "add 1 chicken breast", then "remove 1 egg" is one egg and
+  one chicken breast. Nothing is kept on the server between calls, so pass
+  `context` every time. It may be at most 1000 characters; a longer one is
+  refused with reason `context_too_long`.
+- `transcript` on the NLP result: what the call heard or was sent, on its
+  own. `text` is everything that was resolved, so on a follow-up it is the
+  context with the new sentence after it. The two are equal on a first
+  sentence. Against a server from before this release the SDK fills
+  `transcript` from `text`.
+
 ## [0.9.0] - 2026-11-23
 
 ### Added

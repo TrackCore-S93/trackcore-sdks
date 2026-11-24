@@ -279,6 +279,43 @@ A food can carry a photo link. Upload the photo to your own storage, then pass
 its `https` address as `imageUrl` to `createCustom` or `updateCustom`. It comes
 back as `food.imageUrl`. TrackCore stores the link, not the image.
 
+### Voice log: speak again to change the meal
+
+`nlp.fromSpeech` turns a recording into a meal. To let the user add to it or
+change it by recording again, pass what they have said so far as `context`.
+Only the new recording is transcribed, and the result is the whole meal after
+the change, not just what was added.
+
+```dart
+Map<String, Object?>? meal;
+
+Future<void> onRecorded(Uint8List audio) async {
+  // First recording: no context. After that: everything said so far.
+  meal = await client.nlp.fromSpeech(audio, context: meal?['text'] as String?);
+}
+
+// meal['text']         "2 eggs. add 1 chicken breast"   show under "You said"
+// meal['transcript']   "add 1 chicken breast"           what the last recording heard
+// meal['items']        2 eggs, 1 chicken breast         the whole meal
+```
+
+| The user says | `context` you pass | `items` you get back |
+| --- | --- | --- |
+| "2 eggs" | nothing | 2 eggs |
+| "add 1 chicken breast" | `"2 eggs"` | 2 eggs, 1 chicken breast |
+| "remove 1 egg" | `"2 eggs. add 1 chicken breast"` | 1 egg, 1 chicken breast |
+
+`context` is always the previous result's `text`. Nothing is kept on the
+server between calls, so pass it every time. `nlp.search` takes the same
+option for typed text.
+
+- `context` may be at most 1000 characters. A longer one is a
+  `TrackCoreApiException` with reason `context_too_long`; start a new meal.
+- The new sentence is 2 to 200 characters, as it is for a first one.
+- A silent recording passed with a `context` returns the meal unchanged, with
+  an empty `transcript`.
+- `cookingMethod` applies to every item in the returned meal.
+
 ### Three states, kept apart
 
 ```dart

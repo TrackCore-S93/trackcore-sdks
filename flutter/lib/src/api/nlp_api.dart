@@ -14,6 +14,15 @@ import '../http/transport.dart';
 /// `unit`, `status`, `food`, `serving_id`, `consumed_quantity` and
 /// `consumed_nutrition`) and `results`, the matched foods. Pass bytes the app
 /// already recorded, or pass the text itself.
+///
+/// **Follow-ups.** To let the user add to a meal or change it by speaking
+/// again ("and a banana", "make that two eggs", "remove the chicken breast"),
+/// pass what they have said so far as `context`: the previous result's
+/// `text`. Only the new recording is transcribed, and `items` is the whole
+/// meal after the change. The map then also tells the two apart:
+/// `transcript` is the new sentence on its own, `text` is the meal so far
+/// with the new sentence after it. Nothing is kept on the server between
+/// calls, so pass `context` every time.
 final class TrackCoreNlpApi {
   /// Creates the NLP API over the client's transport.
   const TrackCoreNlpApi(this._transport);
@@ -26,10 +35,18 @@ final class TrackCoreNlpApi {
   /// `mixed` or `not_sure`, steers every item's catalogue search towards the
   /// cooked form and is echoed back as `cooking_method`. Pass the same value
   /// to `diary.log`.
-  Future<Map<String, Object?>> search(String text, {String? cookingMethod}) async {
+  ///
+  /// [context] is the meal so far, for a follow-up: the previous result's
+  /// `text`. [text] is then applied to it and the whole meal is returned. At
+  /// most 1000 characters; a longer one is refused by the server with reason
+  /// `context_too_long`. Null or blank is a first sentence.
+  Future<Map<String, Object?>> search(String text, {String? cookingMethod, String? context}) async {
+    final earlier = _context(context);
     final result = await _transport.post(
       '/v1/nlp',
-      body: Uint8List.fromList(utf8.encode(jsonEncode({'text': text}))),
+      body: Uint8List.fromList(
+        utf8.encode(jsonEncode({'text': text, if (earlier != null) 'context': earlier})),
+      ),
       contentType: 'application/json',
       query: _query(cookingMethod),
       readTimeout: const Duration(seconds: 20),
@@ -39,11 +56,17 @@ final class TrackCoreNlpApi {
   }
 
   /// Sends a recording. whisper.cpp transcribes it, then the transcript is resolved like [search].
+  ///
+  /// [context] is the meal so far, for a second recording on the same meal:
+  /// the previous result's `text`. One call then returns the new recording's
+  /// `transcript`, the combined `text`, and the whole meal in `items`. Null
+  /// or blank is a first recording.
   Future<Map<String, Object?>> fromSpeech(
     Uint8List bytes, {
     String filename = 'speech.wav',
     String contentType = 'audio/wav',
     String? cookingMethod,
+    String? context,
   }) async {
     if (bytes.isEmpty) {
       throw const TrackCoreValidationException(
@@ -59,7 +82,15 @@ final class TrackCoreNlpApi {
         'Content-Disposition: form-data; name="audio"; filename="$name"\r\n'
         'Content-Type: $contentType\r\n'
         '\r\n';
+    final earlier = _context(context);
     final builder = BytesBuilder(copy: false);
+    if (earlier != null) {
+      // One line of text, so it cannot contain the line that ends a part.
+      builder.add(utf8.encode('--$boundary\r\n'
+          'Content-Disposition: form-data; name="context"\r\n'
+          '\r\n'
+          '$earlier\r\n'));
+    }
     builder
       ..add(utf8.encode(header))
       ..add(bytes)
@@ -78,14 +109,26 @@ final class TrackCoreNlpApi {
   Map<String, String>? _query(String? cookingMethod) =>
       cookingMethod == null ? null : {'cooking_method': cookingMethod};
 
+  /// The meal so far as it is sent: one line, runs of whitespace as one
+  /// space, which is how the server reads it. Null when there is none.
+  static String? _context(String? context) {
+    if (context == null) return null;
+    final line = context.trim().replaceAll(RegExp(r'\s+'), ' ');
+    return line.isEmpty ? null : line;
+  }
+
   Map<String, Object?> _read(TransportResult result) {
-    if (result.body['text'] is! String || result.body['results'] is! List) {
+    final text = result.body['text'];
+    if (text is! String || result.body['results'] is! List) {
       throw TrackCoreProtocolException(
         "TrackCore's NLP response did not contain text and results.",
         httpStatus: result.meta.statusCode,
         requestId: result.meta.requestId,
       );
     }
-    return result.body;
+    // A server from before follow-ups sends no `transcript`. One sentence was
+    // said and `text` is it, which is what `transcript` means on a first call.
+    if (result.body['transcript'] is String) return result.body;
+    return {...result.body, 'transcript': text};
   }
 }
