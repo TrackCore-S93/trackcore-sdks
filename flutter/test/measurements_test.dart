@@ -149,4 +149,70 @@ void main() {
       );
     });
   });
+  group('Food package size', () {
+    Map<String, Object?> food(Map<String, Object?> extra) => {
+          'food_id': '01a163d2-b574-7abd-8f84-42fc499ffac3',
+          'food_type': 'scan_food',
+          'name': 'Instant Noodles',
+          'servings': const <Object?>[],
+          'data_quality': 'ok',
+          'updated_at': '2026-11-25T00:00:00Z',
+          'measurements': [
+            {
+              'label': 'g',
+              'detail': null,
+              'kind': 'weight',
+              'serving_id': 'off:1',
+              'consumed_quantity_per_unit': TcDecimal.parse('0.01923077'),
+              'default_amount': TcDecimal.parse('100'),
+              'weight_g': TcDecimal.parse('1'),
+              'volume_ml': null,
+              'is_default': true,
+              'nutrition': const <String, Object?>{},
+            },
+          ],
+          ...extra,
+        };
+
+    test('reads the package size, numbers as written', () {
+      final read = Food.fromJson(food({
+        'package_quantity': TcDecimal.parse('155'),
+        'package_unit': 'g',
+        'servings_per_container': TcDecimal.parse('2.9808'),
+      }));
+      expect(read.packageQuantity.toString(), '155');
+      expect(read.packageUnit, 'g');
+      expect(read.servingsPerContainer.toString(), '2.9808');
+    });
+
+    test('the whole package is logged with the unit it is stated in', () {
+      final read = Food.fromJson(food({
+        'package_quantity': TcDecimal.parse('155'),
+        'package_unit': 'g',
+        'servings_per_container': TcDecimal.parse('2.9808'),
+      }));
+      final unit =
+          read.measurements.firstWhere((m) => m.label == read.packageUnit);
+      expect(unit.consumedQuantityFor(read.packageQuantity!).toString(),
+          '2.9808');
+    });
+
+    test('a food whose source prints no size has none', () {
+      final stated = Food.fromJson(food({
+        'package_quantity': null,
+        'package_unit': null,
+        'servings_per_container': null,
+      }));
+      expect(stated.packageQuantity, isNull);
+      expect(stated.packageUnit, isNull);
+      expect(stated.servingsPerContainer, isNull);
+    });
+
+    test('a snapshot stored before the fields existed has none', () {
+      final old = Food.fromJson(food(const {}));
+      expect(old.packageQuantity, isNull);
+      expect(old.packageUnit, isNull);
+      expect(old.servingsPerContainer, isNull);
+    });
+  });
 }

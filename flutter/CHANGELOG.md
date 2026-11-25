@@ -6,6 +6,29 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.11.0] - 2026-11-25
+
+### Added
+
+- `Food.packageQuantity`, `Food.packageUnit` and `Food.servingsPerContainer`:
+  the size of the whole package, for a "Full pack" choice on a scanned
+  product. `packageQuantity` is the net contents in `packageUnit` (`g` or
+  `ml`), read from what the source prints on the pack; `servingsPerContainer`
+  is how many of the default serving that is. To log the whole package, take
+  the measurement whose label is `packageUnit` and call
+  `consumedQuantityFor(food.packageQuantity!)`. All three are `null` wherever
+  the size is not known for certain, which includes every product FatSecret
+  resolved and every food the end user made.
+
+### Changed
+
+- No code change, a change in what the API returns. A portion the provider
+  sends as an amount now keeps the amount, written the way the provider wrote
+  it: a serving that came through as `bar` at 30 g is `1/3 bar (30 g)`, and
+  its measurement label is `1/3 bar` where it was `0.3333333333333333 bar`.
+  `Serving.description` and `Serving.householdUnit` change on such servings;
+  serving ids do not.
+
 ## [0.10.0] - 2026-11-24
 
 ### Added

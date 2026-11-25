@@ -238,7 +238,12 @@ final class Serving {
   /// **Always `1` today**: re-issue detection needs the food cache (T-025).
   final int servingIdVersion;
 
-  /// What a person would call this portion: `1 medium (2-3/4" dia)`.
+  /// The provider's words for one of this serving: `medium (2-3/4" dia)`.
+  ///
+  /// A leading number is cleaned off where it only repeats [baseQuantity]
+  /// (`1/2 cup` beside 0.5 is `cup`) and kept where it is the only place the
+  /// amount is written: `1/3 bar (30 g)`, `3 cookies`, `8 fl oz`, each with a
+  /// [baseQuantity] of 1.
   final String description;
 
   /// **How many of this serving the serving's own [nutrition] describes.**
@@ -361,7 +366,9 @@ final class Measurement {
   static const int _quantityPlaces = 4;
 
   /// The short name for a chip: `g`, `ml`, `oz`, or the head of the
-  /// provider's wording (`small`, `cup cooked`).
+  /// provider's wording (`small`, `cup cooked`). A portion sold as an amount
+  /// keeps the amount, written as the provider wrote it: `6 oz container`,
+  /// `3 cookies`, `1/3 bar`.
   final String label;
 
   /// The rest of the provider's wording, or `null` when [label] is all there
@@ -468,6 +475,9 @@ final class Food {
     this.brand,
     this.imageUrl,
     this.defaultServingId,
+    this.packageQuantity,
+    this.packageUnit,
+    this.servingsPerContainer,
     this.ingredients,
     this.directions,
     this.recipeServings,
@@ -507,6 +517,9 @@ final class Food {
         brand: json['brand'] as String?,
         imageUrl: json['image_url'] as String?,
         defaultServingId: json['default_serving_id'] as String?,
+        packageQuantity: json['package_quantity'] as TcDecimal?,
+        packageUnit: json['package_unit'] as String?,
+        servingsPerContainer: json['servings_per_container'] as TcDecimal?,
         ingredients: switch (json['ingredients']) {
           final List<Object?> list =>
             List.unmodifiable(list.whereType<Map<String, Object?>>()),
@@ -567,6 +580,34 @@ final class Food {
   /// Empty only where [servings] is, and on a food snapshot stored before the
   /// field existed.
   final List<Measurement> measurements;
+
+  /// The net contents of the **whole package**, in [packageUnit]: 400 for a
+  /// 400 g jar, 1980 for six 33 cl cans.
+  ///
+  /// It is what the source prints on the pack, read strictly. `null` wherever
+  /// it is not known for certain: the source printed none (no FatSecret food
+  /// has one), or the text can be read two ways. Always `null` on a food the
+  /// end user made, and on a food snapshot stored before the field existed.
+  ///
+  /// To log the whole package, take the measurement whose label is
+  /// [packageUnit] and pass this as the amount:
+  ///
+  /// ```dart
+  /// final unit = food.measurements.firstWhere((m) => m.label == food.packageUnit);
+  /// consumedQuantity: unit.consumedQuantityFor(food.packageQuantity!),
+  /// ```
+  final TcDecimal? packageQuantity;
+
+  /// The unit of [packageQuantity]: `g` or `ml`. `null` exactly where that
+  /// is. Weight and volume are never converted into each other.
+  final String? packageUnit;
+
+  /// How many of the **default serving** the package holds, to four
+  /// decimals: 8 for a 240 g box whose default serving is 30 g.
+  ///
+  /// `null` where [packageQuantity] is, and where the package and the default
+  /// serving are in different units: millilitres are never divided by grams.
+  final TcDecimal? servingsPerContainer;
 
   /// How usable this food's data is.
   final FoodDataQuality dataQuality;

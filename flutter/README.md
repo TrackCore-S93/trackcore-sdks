@@ -226,6 +226,38 @@ not say. `nutrition` is for one unit, unrounded.
 Millilitres are listed only where the provider states a volume. A drink
 published only by weight has grams and no millilitres.
 
+A portion sold as an amount keeps the amount in its label, written the way
+the provider wrote it: `6 oz container`, `3 cookies`, `1/3 bar`. A fraction
+stays a fraction.
+
+### The whole package: `packageQuantity`
+
+A scanned product is logged by the serving, by the gram, or as the whole
+pack. For the third, a food carries the size of its package where the source
+prints one: `packageQuantity` (400 for a 400 g jar), `packageUnit` (`g` or
+`ml`) and `servingsPerContainer` (how many of the default serving that is).
+
+```dart
+Future<void> logWholePack(Food food) async {
+  final size = food.packageQuantity;
+  final unit = food.measurements.where((m) => m.label == food.packageUnit).firstOrNull;
+  if (size == null || unit == null) return;            // fall back to your own guess
+  // The package is an amount of grams or millilitres, so it is logged with
+  // the "g" or "ml" unit, the package size as the amount.
+  await client.diary.log(
+    foodId: food.foodId,
+    selectedServingId: unit.servingId,
+    consumedQuantity: unit.consumedQuantityFor(size),
+    timezone: timezone,
+  );
+}
+```
+
+All three are `null` wherever the size is not known for certain. Open Food
+Facts and USDA branded foods record what is printed on the pack; FatSecret
+states no package size, so a product FatSecret resolved has none. Nothing is guessed: a wrong package
+size logs the wrong meal. Always `null` on a food the end user made.
+
 ### My foods: list, edit, photo
 
 `diary.listOwnFoods` is every food the end user made, custom foods and recipes
