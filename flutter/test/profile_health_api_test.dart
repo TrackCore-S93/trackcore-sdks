@@ -185,6 +185,29 @@ void main() {
       expect(result.syncCursor['water'], '2026-11-11T13:00:00Z');
     });
 
+    test('an idempotency key is sent as the header, and only when one is given', () async {
+      final (c, adapter) = device([FakeReply.json(200, _upload), FakeReply.json(200, _upload)]);
+      final record = [HealthRecordInput(type: 'water', value: TcDecimal.parse('250'))];
+      await c.healthData.log(record, idempotencyKey: 'sync-2026-12-07-a');
+      await c.healthData.log(record);
+      expect(adapter.sent[0].headers['idempotency-key'], 'sync-2026-12-07-a');
+      expect(adapter.sent[1].headers.containsKey('idempotency-key'), isFalse);
+    });
+
+    test('a record too old to keep is a rejection with its own code', () async {
+      const body = '{"external_id":"user_123","accepted":1,"duplicates_ignored":0,"rejected":1,'
+          '"rejections":[{"index":0,"code":"outside_window","parameter":"start_at"}],'
+          '"sync_cursor":{},"replayed":false,"environment":"live"}';
+      final (c, _) = device([FakeReply.json(200, body)]);
+      final result = await c.healthData.log([
+        HealthRecordInput(type: 'body_mass', value: TcDecimal.parse('81.5'), startAt: '2019-03-04T07:00:00Z'),
+        HealthRecordInput(type: 'water', value: TcDecimal.parse('250')),
+      ]);
+      expect(result.accepted, 1);
+      expect(result.rejections.single.code, 'outside_window');
+      expect(result.rejections.single.parameter, 'start_at');
+    });
+
     test('a record with no time is sent without one; the server stamps now', () async {
       final (c, adapter) = device([FakeReply.json(200, _upload)]);
       await c.healthData.log([HealthRecordInput(type: 'water', value: TcDecimal.parse('250'))]);

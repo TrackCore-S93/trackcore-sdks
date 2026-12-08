@@ -77,6 +77,9 @@ final class TrackCoreNutritionApi {
   /// `carbohydrate`, `fat`, `daily_energy_delta` (each `{value, unit}`),
   /// `macro_split`, `weekly_weight_change_kg`, `estimated_days_to_goal`.
   /// Without a [goal] the targets are null and named in `undecided_fields`.
+  ///
+  /// [age] is whole years, 13 to 130. Outside that is a
+  /// `TrackCoreApiException` with code `invalid_request` naming `age`.
   Future<Map<String, Object?>> calculate({
     required int age,
     required TcDecimal heightCm,

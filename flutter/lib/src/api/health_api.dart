@@ -104,14 +104,21 @@ final class TrackCoreHealthApi {
   /// cannot take is a [HealthRejection], never a failed batch; the others
   /// land. A record is identified by its type, id and start, so sending the
   /// same reading twice stores it once.
+  ///
+  /// [idempotencyKey] makes the whole batch safe to send twice: a batch sent
+  /// again with the same key comes back with the first one's counts and
+  /// [HealthUploadResult.replayed] true. The app makes the key up; the SDK
+  /// never does.
   Future<HealthUploadResult> log(
     List<HealthRecordInput> records, {
     String platform = 'app',
     String? timezone,
+    String? idempotencyKey,
   }) async {
     final result = await _transport.post(
       '/v1/health/records',
       contentType: 'application/json',
+      idempotencyKey: idempotencyKey,
       body: Uint8List.fromList(utf8.encode(TcJson.encode(<String, Object?>{
         'platform': platform,
         if (timezone != null) 'timezone': timezone,

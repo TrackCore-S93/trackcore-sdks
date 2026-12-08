@@ -6,6 +6,50 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.12.0] - 2026-12-08
+
+### Added
+
+- A recipe's ingredients are returned. `Food.ingredients` is a list of
+  `RecipeIngredientLine` on every read of a recipe and on the recipe
+  `ownFoods.createRecipe` returns: each line's `foodId`, `servingId`,
+  `quantity`, `note` and `name`, in the order they were given. It was always
+  `null` before, so a saved meal could not show what it was made of. It is
+  still `null` on a food that is not a recipe.
+- `ownFoods.updateRecipe(foodId, name: ..., brand: ...)` renames a recipe in
+  place. The recipe keeps its id, its ingredients and its nutrition, so a
+  saved meal is renamed with one call and not by creating a new recipe and
+  deleting the old one.
+- `foods.autocomplete(text, limit: ...)` returns the list a search box shows
+  while the user types: `AutocompleteResults` holding `FoodSuggestion`s, each
+  an `id`, a `name` and a `brand`. The id opens the food with `foods.get`.
+- `nlp.search` and `nlp.fromSpeech` take `locale` (for example `en-GB`), so
+  food words and a spoken pint are read the way the user's country uses them.
+- `diary.log`, `diary.copyMeal`, `diary.copyDay` and `healthData.log` take an
+  optional `idempotencyKey`, sent as the `Idempotency-Key` header. The app
+  makes the key up and the SDK never does. The same key sent again returns
+  the first answer and writes nothing twice.
+- `HealthRejection.code` can be `outside_window`: a record whose start is in
+  a month the server keeps no records for.
+
+### Changed
+
+- `diary.reorder` may name some of a meal's entries. The ones named come
+  first and the rest follow in the order they had. It used to need every
+  entry.
+- `Food.ingredients` is `List<RecipeIngredientLine>?` where it was
+  `List<Map<String, Object?>>?`. The old type never held anything: the API
+  returned `null` for every food.
+- `ownFoods.updateCustom` with a recipe's id now renames it (`name`, `brand`)
+  where it was refused outright. `servings`, `defaultServingId` and `imageUrl`
+  are still refused for a recipe, as `400 recipe_not_editable`.
+- The doc comments say the rules the server now holds. A voice item can come
+  back with the status `no_amount`: an amount of zero or less, with no serving
+  chosen and nothing to log. A logged quantity is at most 10000, a day is
+  from 1900-01-01 to one year from today, a calorie goal is at most 100000,
+  an age for `nutrition.calculate` is 13 to 130, and `defaultServingId` is
+  not sent when a food is created.
+
 ## [0.11.0] - 2026-11-25
 
 ### Added

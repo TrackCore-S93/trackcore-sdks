@@ -1,0 +1,42 @@
+name: Checks
+
+# Analysis and tests for the three packages, on every push and pull request.
+#
+# This repository had no workflow at all: the SDK is installed straight from
+# main, so every commit was a release that nothing had checked.
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [flutter, flutter_label, flutter_scanner]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter --version
+      - run: flutter pub get
+      - name: Analysis
+        run: flutter analyze
+      - name: Tests
+        run: flutter test

@@ -33,6 +33,32 @@ void main() {
     expect(energy['value'].toString(), '138.000');
   });
 
+  test('the locale is a query parameter, for text and for a recording', () async {
+    const reply = '{"text":"a pint of milk","results":[]}';
+    final adapter = FakeAdapter([
+      FakeReply.json(200, reply),
+      FakeReply.json(200, reply),
+      FakeReply.json(200, reply),
+      FakeReply.json(200, reply),
+    ]);
+    final client = TrackCoreClient.publishable(
+      publishableKey: testPublishableKey,
+      httpAdapter: adapter,
+    );
+    addTearDown(client.close);
+
+    await client.nlp.search('a pint of milk', locale: 'en-GB');
+    await client.nlp.search('a pint of milk', locale: 'en-GB', cookingMethod: 'grilled');
+    await client.nlp.fromSpeech(Uint8List.fromList([1, 2, 3]), locale: ' en-GB ');
+    // A blank locale is no locale, and no locale sends no parameter at all.
+    await client.nlp.search('a pint of milk', locale: '  ');
+
+    expect(adapter.sent[0].uri.queryParameters, {'locale': 'en-GB'});
+    expect(adapter.sent[1].uri.queryParameters, {'cooking_method': 'grilled', 'locale': 'en-GB'});
+    expect(adapter.sent[2].uri.queryParameters, {'locale': 'en-GB'});
+    expect(adapter.sent[3].uri.hasQuery, isFalse);
+  });
+
   test('fromSpeech posts the recording', () async {
     final adapter = FakeAdapter([FakeReply.json(200, '{"text":"oats","results":[]}')]);
     final client = TrackCoreClient.publishable(

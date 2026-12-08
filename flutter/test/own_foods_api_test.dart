@@ -201,4 +201,92 @@ void main() {
     expect(card.name, 'Apples');
     expect(card.favouritedAt, '2026-11-14T09:30:00Z');
   });
+  group('recipes: ingredients on every read, and a rename in place', () {
+    const recipe = '{"food_id":"tc_food_9","food_type":"recipe","name":"Monday breakfast","brand":null,'
+        '"image_url":null,'
+        '"servings":[{"serving_id":"tc_srv_9_0","serving_id_version":1,"description":"1 serving","household_unit":null,'
+        '"base_quantity":1,"metric_amount":null,"metric_unit":null,"gram_weight_per_household_unit":null,'
+        '"is_metric_default":false,"is_synthesised":true,"nutrition":{"energy":{"value":239.0,"unit":"kcal"}}}],'
+        '"default_serving_id":"tc_srv_9_0","measurements":[],'
+        '"package_quantity":null,"package_unit":null,"servings_per_container":null,'
+        '"data_quality":"ok",'
+        '"ingredients":['
+        '{"food_id":"tc_food_1","serving_id":"tc_srv_1_0","quantity":40,"note":null,"name":"Porridge oats"},'
+        '{"food_id":"tc_food_0H0MSKADSH7000000000000000","serving_id":"fs:35718:58449","quantity":0.50,"note":"peeled","name":"Apples"},'
+        '{"food_id":"tc_food_0H0WRKJC1J6RTKE00000000000","serving_id":"fs:1:2","quantity":1,"note":null,"name":null}],'
+        '"directions":null,"recipe_servings":2,'
+        '"energy_reconciliation":null,"tolerance_version":null,'
+        '"provenance":{"source":"computed","upstream_id":null,"upstream_version":null,"fields":{}},'
+        '"updated_at":"2026-12-07T10:00:00Z","etag":"W/\\"r1\\""}';
+
+    test('a recipe carries its ingredients, typed, quantities as written',
+        () async {
+      final adapter = FakeAdapter([FakeReply.json(200, recipe)]);
+      final food = await _client(adapter).foods.get('tc_food_9');
+
+      final lines = food.ingredients!;
+      expect(lines, hasLength(3));
+      expect(lines[0].name, 'Porridge oats');
+      expect(lines[0].foodId, 'tc_food_1');
+      expect(lines[0].servingId, 'tc_srv_1_0');
+      expect(lines[0].quantity.toString(), '40');
+      expect(lines[0].note, isNull);
+      // 0.50 stays 0.50: a quantity is never a double.
+      expect(lines[1].quantity.toString(), '0.50');
+      expect(lines[1].note, 'peeled');
+      // A name that could not be learned is null, and the line is still there.
+      expect(lines[2].name, isNull);
+      expect(lines[2].foodId, 'tc_food_0H0WRKJC1J6RTKE00000000000');
+    });
+
+    test('a food that is not a recipe has null ingredients', () async {
+      final adapter = FakeAdapter([FakeReply.json(200, _food)]);
+      expect((await _client(adapter).foods.get('tc_food_1')).ingredients,
+          isNull);
+    });
+
+    test('updateRecipe renames with one PATCH and keeps the id', () async {
+      final adapter = FakeAdapter([FakeReply.json(200, recipe)]);
+
+      final food = await _client(adapter)
+          .ownFoods
+          .updateRecipe('tc_food_9', name: 'Monday breakfast');
+
+      expect(adapter.sent.single.method, 'PATCH');
+      expect(adapter.sent.single.uri.path, '/v1/foods/custom/tc_food_9');
+      expect(_sentBody(adapter), {'name': 'Monday breakfast'});
+      expect(food.foodId, 'tc_food_9');
+      expect(food.ingredients, hasLength(3));
+    });
+
+    test('updateRecipe sets or removes the brand and sends nothing else',
+        () async {
+      final adapter = FakeAdapter(
+          [FakeReply.json(200, recipe), FakeReply.json(200, recipe)]);
+      final client = _client(adapter);
+
+      await client.ownFoods.updateRecipe('tc_food_9', removeBrand: true);
+      expect(jsonDecode(utf8.decode(adapter.sent[0].body!)), {'brand': null});
+
+      await client.ownFoods
+          .updateRecipe('tc_food_9', name: 'A', brand: 'Home');
+      expect(jsonDecode(utf8.decode(adapter.sent[1].body!)),
+          {'name': 'A', 'brand': 'Home'});
+    });
+
+    test('updateRecipe refuses nothing-to-change before sending', () async {
+      final adapter = FakeAdapter([]);
+      final client = _client(adapter);
+
+      expect(() => client.ownFoods.updateRecipe('tc_food_9'),
+          throwsArgumentError);
+      expect(() => client.ownFoods.updateRecipe('', name: 'x'),
+          throwsArgumentError);
+      expect(
+          () => client.ownFoods
+              .updateRecipe('tc_food_9', brand: 'Home', removeBrand: true),
+          throwsArgumentError);
+      expect(adapter.sent, isEmpty);
+    });
+  });
 }

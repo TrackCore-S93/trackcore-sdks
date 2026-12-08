@@ -103,6 +103,55 @@ final class TrackCoreFoodsApi {
     return SearchResults.fromJson(result.body);
   }
 
+  /// The most suggestions [autocomplete] may ask for.
+  static const int maxAutocompleteLimit = 20;
+
+  /// The list a search box shows while the user types.
+  ///
+  /// Each [FoodSuggestion] is a name, a brand and an id. The id is the food's
+  /// TrackCore id: pass it to [get] to open the food the user tapped. A
+  /// suggestion carries no servings and no nutrition, which is what keeps it
+  /// quick enough to call on every keystroke.
+  ///
+  /// Nothing matching is an empty [AutocompleteResults.suggestions], never an
+  /// error. Metered as `nutrition.search`, the same as [search].
+  ///
+  /// [query] is trimmed and must be 2–200 characters, as it is for [search].
+  /// [limit] is 1 to 20; the server uses 8 when it is left out.
+  Future<AutocompleteResults> autocomplete(String query, {int? limit}) async {
+    final trimmed = query.trim();
+    final length = trimmed.runes.length;
+    if (length < minQueryLength) {
+      throw const TrackCoreValidationException(
+        'The search query is shorter than $minQueryLength characters.',
+        code: TrackCoreErrorCode.queryTooShort,
+        field: 'q',
+      );
+    }
+    if (length > maxQueryLength) {
+      throw const TrackCoreValidationException(
+        'The search query is longer than $maxQueryLength characters.',
+        code: TrackCoreErrorCode.queryTooLong,
+        field: 'q',
+      );
+    }
+    if (limit != null && (limit < 1 || limit > maxAutocompleteLimit)) {
+      throw const TrackCoreValidationException(
+        'limit must be between 1 and $maxAutocompleteLimit.',
+        code: TrackCoreErrorCode.invalidRequest,
+        field: 'limit',
+      );
+    }
+    final result = await _transport.get(
+      '/v1/foods/autocomplete',
+      query: <String, String>{
+        'q': trimmed,
+        if (limit != null) 'limit': '$limit',
+      },
+    );
+    return AutocompleteResults.fromJson(result.body);
+  }
+
   /// Reads one food by its TrackCore id.
   ///
   /// Revalidated with `If-None-Match` (SDK-O4): a repeat read inside the cache

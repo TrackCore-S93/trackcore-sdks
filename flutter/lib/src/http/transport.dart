@@ -248,6 +248,7 @@ final class TrackCoreTransport {
     Duration? readTimeout,
     Duration? deadline,
     String method = 'POST',
+    String? idempotencyKey,
   }) =>
       _renewingSession(() => _post(path,
           body: body,
@@ -255,7 +256,8 @@ final class TrackCoreTransport {
           query: query,
           readTimeout: readTimeout,
           deadline: deadline,
-          method: method));
+          method: method,
+          idempotencyKey: idempotencyKey));
 
   /// Runs one request; on `session_expired`, renews the session through
   /// [onSessionExpired] and runs it once more with the new token. Not a retry
@@ -568,6 +570,12 @@ final class TrackCoreTransport {
     /// replay (US-20's Idempotency-Key). Three copies of it would be three
     /// places for that reasoning to drift.
     String method = 'POST',
+
+    /// Sent as the `Idempotency-Key` header when the caller gave one. The app
+    /// makes the key up; this SDK never invents one. The server answers a
+    /// second request carrying the same key with the first one's response, so
+    /// a write the app sends again after a lost connection lands once.
+    String? idempotencyKey,
   }) async {
     var uri = baseUrl.replace(path: _joinPaths(baseUrl.path, path));
     if (query != null && query.isNotEmpty) {
@@ -575,9 +583,11 @@ final class TrackCoreTransport {
     }
     final started = _clock();
     final until = started.add(deadline ?? retryPolicy.totalDeadline);
+    final key = idempotencyKey?.trim();
     final headers = <String, String>{
       ..._baseHeaders(),
       'content-type': contentType,
+      if (key != null && key.isNotEmpty) 'idempotency-key': key,
     };
 
     try {

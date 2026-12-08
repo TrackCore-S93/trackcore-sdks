@@ -15,6 +15,12 @@ import '../http/transport.dart';
 /// `consumed_nutrition`) and `results`, the matched foods. Pass bytes the app
 /// already recorded, or pass the text itself.
 ///
+/// An item's `status` is `matched`, `default_serving`, `no_amount`,
+/// `no_serving` or `no_match`. `no_amount` is a food found with an amount of
+/// zero or less ("0 cookies"): `quantity` carries the number as said, and
+/// `serving_id`, `consumed_quantity` and `consumed_nutrition` are null. There
+/// is nothing to log; show the food and let the user put an amount in.
+///
 /// **Follow-ups.** To let the user add to a meal or change it by speaking
 /// again ("and a banana", "make that two eggs", "remove the chicken breast"),
 /// pass what they have said so far as `context`: the previous result's
@@ -40,7 +46,20 @@ final class TrackCoreNlpApi {
   /// `text`. [text] is then applied to it and the whole meal is returned. At
   /// most 1000 characters; a longer one is refused by the server with reason
   /// `context_too_long`. Null or blank is a first sentence.
-  Future<Map<String, Object?>> search(String text, {String? cookingMethod, String? context}) async {
+  ///
+  /// [locale] is the user's language and country, for example `en-GB`. Food
+  /// words are read the way they are used there (British "chips" are fries),
+  /// text in another language is understood, and a spoken pint or fluid ounce
+  /// is the local one (568 ml in the UK, 473 ml in the US). A language with
+  /// an optional country: `en`, `en-GB`, `de_AT`. Anything else is refused
+  /// by the server naming `locale`. Null or blank reads the sentence as
+  /// written.
+  Future<Map<String, Object?>> search(
+    String text, {
+    String? cookingMethod,
+    String? context,
+    String? locale,
+  }) async {
     final earlier = _context(context);
     final result = await _transport.post(
       '/v1/nlp',
@@ -48,7 +67,7 @@ final class TrackCoreNlpApi {
         utf8.encode(jsonEncode({'text': text, if (earlier != null) 'context': earlier})),
       ),
       contentType: 'application/json',
-      query: _query(cookingMethod),
+      query: _query(cookingMethod, locale),
       readTimeout: const Duration(seconds: 20),
       deadline: const Duration(seconds: 25),
     );
@@ -61,12 +80,15 @@ final class TrackCoreNlpApi {
   /// the previous result's `text`. One call then returns the new recording's
   /// `transcript`, the combined `text`, and the whole meal in `items`. Null
   /// or blank is a first recording.
+  ///
+  /// [locale] is the user's language and country, as it is for [search].
   Future<Map<String, Object?>> fromSpeech(
     Uint8List bytes, {
     String filename = 'speech.wav',
     String contentType = 'audio/wav',
     String? cookingMethod,
     String? context,
+    String? locale,
   }) async {
     if (bytes.isEmpty) {
       throw const TrackCoreValidationException(
@@ -99,15 +121,22 @@ final class TrackCoreNlpApi {
       '/v1/nlp',
       body: builder.toBytes(),
       contentType: 'multipart/form-data; boundary=$boundary',
-      query: _query(cookingMethod),
+      query: _query(cookingMethod, locale),
       readTimeout: const Duration(seconds: 30),
       deadline: const Duration(seconds: 35),
     );
     return _read(result);
   }
 
-  Map<String, String>? _query(String? cookingMethod) =>
-      cookingMethod == null ? null : {'cooking_method': cookingMethod};
+  /// The two query parameters. A blank locale is no locale.
+  Map<String, String>? _query(String? cookingMethod, String? locale) {
+    final where = locale?.trim() ?? '';
+    final query = <String, String>{
+      if (cookingMethod != null) 'cooking_method': cookingMethod,
+      if (where.isNotEmpty) 'locale': where,
+    };
+    return query.isEmpty ? null : query;
+  }
 
   /// The meal so far as it is sent: one line, runs of whitespace as one
   /// space, which is how the server reads it. Null when there is none.

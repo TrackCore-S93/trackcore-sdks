@@ -116,7 +116,13 @@ export 'src/models/enums.dart'
         ReconciliationReason,
         WireEnum;
 export 'src/models/food.dart'
-    show EnergyReconciliation, Food, Measurement, Provenance, Serving;
+    show
+        EnergyReconciliation,
+        Food,
+        Measurement,
+        Provenance,
+        RecipeIngredientLine,
+        Serving;
 export 'src/models/health.dart'
     show
         DayCounter,
@@ -135,10 +141,12 @@ export 'src/models/plan.dart' show MacroSplit, NutritionPlan;
 export 'src/models/profile.dart' show Profile, ProfileOnboarding;
 export 'src/models/results.dart'
     show
+        AutocompleteResults,
         BarcodeLookup,
         BatchReadResult,
         Capability,
         CapabilityCatalogue,
+        FoodSuggestion,
         ProbeOk,
         SearchResults;
 export 'src/trackcore_instance.dart' show TrackCore;

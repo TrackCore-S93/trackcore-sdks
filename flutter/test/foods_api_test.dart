@@ -19,6 +19,42 @@ void main() {
     return (c, adapter);
   }
 
+  group('autocomplete', () {
+    const body = '{"query":"appl","suggestions":['
+        '{"id":"tc_food_01HZX","name":"Apples","brand":null},'
+        '{"id":"0f8fad5b-d9cb-469f-a165-70867728950e","name":"Apple Juice","brand":"Tree Top"}]}';
+
+    test('asks for suggestions and reads ids that open the food', () async {
+      final (c, adapter) = client([FakeReply.json(200, body)]);
+      final found = await c.foods.autocomplete('  appl ', limit: 5);
+
+      expect(adapter.sent.single.method, 'GET');
+      expect(adapter.sent.single.uri.path, '/v1/foods/autocomplete');
+      expect(adapter.sent.single.uri.queryParameters, {'q': 'appl', 'limit': '5'});
+      expect(found.query, 'appl');
+      expect(found.suggestions, hasLength(2));
+      expect(found.suggestions.first.id, 'tc_food_01HZX');
+      expect(found.suggestions.first.name, 'Apples');
+      expect(found.suggestions.first.brand, isNull);
+      expect(found.suggestions.last.brand, 'Tree Top');
+    });
+
+    test('sends no limit when none is given, and nothing matching is an empty list', () async {
+      final (c, adapter) = client([FakeReply.json(200, '{"query":"zz","suggestions":[]}')]);
+      final found = await c.foods.autocomplete('zz');
+      expect(adapter.sent.single.uri.queryParameters, {'q': 'zz'});
+      expect(found.suggestions, isEmpty);
+    });
+
+    test('refuses a short query and a limit out of range without a call', () async {
+      final (c, adapter) = client(const []);
+      await expectLater(c.foods.autocomplete('a'), throwsA(isA<TrackCoreValidationException>()));
+      await expectLater(c.foods.autocomplete('apple', limit: 0), throwsA(isA<TrackCoreValidationException>()));
+      await expectLater(c.foods.autocomplete('apple', limit: 21), throwsA(isA<TrackCoreValidationException>()));
+      expect(adapter.sent, isEmpty);
+    });
+  });
+
   group('search', () {
     test('reads the captured page', () async {
       final (c, adapter) = client([

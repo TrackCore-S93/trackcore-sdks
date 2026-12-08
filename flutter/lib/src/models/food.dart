@@ -450,6 +450,50 @@ final class Measurement {
   String toString() => 'Measurement($label, $servingId)';
 }
 
+/// One ingredient of a recipe, as a read returns it: what was asked for when
+/// the recipe was made, and the ingredient's name.
+final class RecipeIngredientLine {
+  /// Creates an ingredient line.
+  const RecipeIngredientLine({
+    required this.foodId,
+    required this.servingId,
+    required this.quantity,
+    this.note,
+    this.name,
+  });
+
+  /// Reads one `ingredients[]` entry.
+  factory RecipeIngredientLine.fromJson(Map<String, Object?> json) =>
+      RecipeIngredientLine(
+        foodId: json['food_id'] as String? ?? '',
+        servingId: json['serving_id'] as String? ?? '',
+        quantity: switch (json['quantity']) {
+          final TcDecimal value => value,
+          _ => TcDecimal.fromInt(0),
+        },
+        note: json['note'] as String?,
+        name: json['name'] as String?,
+      );
+
+  /// The food, as it was named when the recipe was made.
+  final String foodId;
+
+  /// Which of that food's servings.
+  final String servingId;
+
+  /// How many of that serving went into the recipe, as it was sent.
+  final TcDecimal quantity;
+
+  /// The note sent with the ingredient, or `null`.
+  final String? note;
+
+  /// The ingredient's name. For one of the end user's own foods it is the
+  /// food's name now, so a food they rename is shown renamed. For any other
+  /// food it is the name when the recipe was made. `null` only where it
+  /// could not be learned.
+  final String? name;
+}
+
 /// A food, with every serving the provider publishes.
 ///
 /// DM-F6: all four [FoodType] values return the **same JSON shape**, and every
@@ -521,8 +565,11 @@ final class Food {
         packageUnit: json['package_unit'] as String?,
         servingsPerContainer: json['servings_per_container'] as TcDecimal?,
         ingredients: switch (json['ingredients']) {
-          final List<Object?> list =>
-            List.unmodifiable(list.whereType<Map<String, Object?>>()),
+          final List<Object?> list => List.unmodifiable(
+              list
+                  .whereType<Map<String, Object?>>()
+                  .map(RecipeIngredientLine.fromJson),
+            ),
           _ => null,
         },
         directions: switch (json['directions']) {
@@ -612,8 +659,10 @@ final class Food {
   /// How usable this food's data is.
   final FoodDataQuality dataQuality;
 
-  /// Recipe ingredients, or `null` when this food is not a recipe.
-  final List<Map<String, Object?>>? ingredients;
+  /// A recipe's ingredients, in the order they were given when it was made,
+  /// or `null` when this food is not a recipe. A recipe always carries a
+  /// list. Every read of a recipe returns them, and so does creating it.
+  final List<RecipeIngredientLine>? ingredients;
 
   /// Recipe directions, or `null` when this food is not a recipe.
   final List<String>? directions;

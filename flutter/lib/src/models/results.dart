@@ -12,6 +12,51 @@ import '../json/tc_decimal.dart';
 import 'enums.dart';
 import 'food.dart';
 
+/// One row of a typeahead list.
+final class FoodSuggestion {
+  /// Creates a suggestion.
+  const FoodSuggestion({required this.id, required this.name, this.brand});
+
+  /// Reads one suggestion.
+  factory FoodSuggestion.fromJson(Map<String, Object?> json) => FoodSuggestion(
+        id: json['id'] as String? ?? '',
+        name: json['name'] as String? ?? '',
+        brand: json['brand'] as String?,
+      );
+
+  /// The food's TrackCore id. Pass it to `foods.get` to open the food.
+  final String id;
+
+  /// The food's name.
+  final String name;
+
+  /// The brand, or `null` for a generic food.
+  final String? brand;
+}
+
+/// `GET /v1/foods/autocomplete`.
+final class AutocompleteResults {
+  /// Creates a list of suggestions.
+  const AutocompleteResults({required this.query, required this.suggestions});
+
+  /// Reads a `/v1/foods/autocomplete` body.
+  factory AutocompleteResults.fromJson(Map<String, Object?> json) => AutocompleteResults(
+        query: json['query'] as String? ?? '',
+        suggestions: switch (json['suggestions']) {
+          final List<Object?> list => List.unmodifiable(
+              list.whereType<Map<String, Object?>>().map(FoodSuggestion.fromJson),
+            ),
+          _ => const <FoodSuggestion>[],
+        },
+      );
+
+  /// The query as the server read it.
+  final String query;
+
+  /// The suggestions, in the catalogue's order. Empty when nothing matches.
+  final List<FoodSuggestion> suggestions;
+}
+
 /// `GET /v1/foods/search`.
 final class SearchResults {
   /// Creates a page of results.

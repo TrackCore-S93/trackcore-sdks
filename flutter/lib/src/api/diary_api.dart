@@ -95,11 +95,20 @@ final class TrackCoreDiaryApi {
   /// [consumedQuantity] is how many of the serving was eaten. It is **not** the
   /// serving's own base quantity, which is how many the serving's nutrition
   /// describes — merging the two is how the customer's own app arrived at
-  /// silent zero nutrition (P-004).
+  /// silent zero nutrition (P-004). At most 10000; more is refused with the
+  /// reason `quantity_too_large`. The day and the moment eaten are held to
+  /// 1900-01-01 through one year from today.
   ///
   /// [cookingMethod] is how the food was cooked, when the app asked: one of
   /// `air_fried`, `boiled`, `deep_fried`, `grilled`, `mixed`, `not_sure`.
   /// The same value `nlp.search` was steered by.
+  ///
+  /// [idempotencyKey] makes the log safe to send twice. Make up one value per
+  /// thing the user logged (a UUID is fine) and send the same value again if
+  /// you have to retry: the server answers with the first entry and creates
+  /// no second one. A key is remembered for 24 hours and belongs to the end
+  /// user it was sent for. The SDK never makes one up; leave it out and
+  /// every call is a new entry.
   Future<LoggedFood> log({
     required String foodId,
     required String selectedServingId,
@@ -111,10 +120,12 @@ final class TrackCoreDiaryApi {
     String? mealId,
     String? source,
     String? cookingMethod,
+    String? idempotencyKey,
   }) async {
     final result = await _transport.post(
       '/v1/diary/entries',
       contentType: 'application/json',
+      idempotencyKey: idempotencyKey,
       body: _json(<String, Object?>{
         'food_id': foodId,
         'selected_serving_id': selectedServingId,
@@ -176,9 +187,9 @@ final class TrackCoreDiaryApi {
 
   /// `POST /v1/diary/entries/reorder` — set the display order within a meal.
   ///
-  /// Every entry in the meal must be named. A partial order would leave two
-  /// entries claiming one position, and the day read would pick between them
-  /// arbitrarily.
+  /// The entries named come first, in the order sent. Any entry of the meal
+  /// left out follows them in the order it already had, so a partial list is
+  /// fine and no two entries are left claiming one position.
   Future<void> reorder({
     required String mealId,
     required List<String> entryIds,
@@ -261,14 +272,21 @@ final class TrackCoreDiaryApi {
   ///
   /// The copies keep the **original's** snapshot, so copying last Tuesday's
   /// breakfast gives last Tuesday's food rather than today's version of it.
+  ///
+  /// A meal that does not exist is a `TrackCoreApiException` with
+  /// `resource_not_found`.
+  ///
+  /// [idempotencyKey] is sent as the `Idempotency-Key` header when given.
   Future<List<DiaryMeal>> copyMeal(
     String mealId, {
     required List<String> targetDates,
     String? timezone,
+    String? idempotencyKey,
   }) async {
     final result = await _transport.post(
       '/v1/diary/meals/${Uri.encodeComponent(mealId)}/copy',
       contentType: 'application/json',
+      idempotencyKey: idempotencyKey,
       body: _json(<String, Object?>{
         'target_dates': targetDates,
         if (timezone != null) 'timezone': timezone,
@@ -278,14 +296,18 @@ final class TrackCoreDiaryApi {
   }
 
   /// `POST /v1/diary/day/copy` — copy a whole local day onto others.
+  ///
+  /// [idempotencyKey] is sent as the `Idempotency-Key` header when given.
   Future<List<DiaryMeal>> copyDay({
     required String localDate,
     required List<String> targetDates,
     String? timezone,
+    String? idempotencyKey,
   }) async {
     final result = await _transport.post(
       '/v1/diary/day/copy',
       contentType: 'application/json',
+      idempotencyKey: idempotencyKey,
       body: _json(<String, Object?>{
         'local_date': localDate,
         'target_dates': targetDates,
@@ -418,8 +440,8 @@ final class TrackCoreDiaryApi {
   /// came from and defaults to `user_customised`.
   ///
   /// [calories] is the day's energy target in kcal, a shorthand for
-  /// `targets['energy']`; [waterMl] and [steps] are the targets that are not
-  /// nutrients.
+  /// `targets['energy']`, at most 100000 either way; [waterMl] and [steps] are
+  /// the targets that are not nutrients.
   ///
   /// **A patch.** A parameter not passed keeps the value in force, so
   /// `setGoal(waterMl: 2000, timezone: zone)` changes the water goal and

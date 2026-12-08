@@ -63,6 +63,7 @@ The surface this SDK covers is everything the API serves today:
 | Method | Endpoint |
 |---|---|
 | `client.foods.search(…)` | `GET /v1/foods/search` |
+| `client.foods.autocomplete(text, limit: 8)` | `GET /v1/foods/autocomplete` (typeahead; open a row with `foods.get(suggestion.id)`) |
 | `client.foods.get(id)` | `GET /v1/foods/{food_id}` (with `If-None-Match` → `304`) |
 | `client.foods.batch(ids)` | `GET /v1/foods?ids=…` |
 | `client.capabilities.list()` | `GET /v1/capabilities` |
@@ -311,6 +312,30 @@ A food can carry a photo link. Upload the photo to your own storage, then pass
 its `https` address as `imageUrl` to `createCustom` or `updateCustom`. It comes
 back as `food.imageUrl`. TrackCore stores the link, not the image.
 
+### Recipes: ingredients on every read, and a rename
+
+Every read of a recipe returns what it is made of, in the order the
+ingredients were given, and so does the recipe `ownFoods.createRecipe`
+returns.
+
+```dart
+final recipe = await client.foods.get(recipeId);      // or foods.batch, or diary.listOwnFoods
+for (final line in recipe.ingredients ?? const <RecipeIngredientLine>[]) {
+  line.name;        // "Porridge oats"
+  line.quantity;    // TcDecimal: 40
+  line.foodId;      // to read the ingredient itself
+}
+
+// Rename it in place. One call: the id, the ingredients and the nutrition stay.
+await client.ownFoods.updateRecipe(recipe.foodId, name: 'Monday breakfast');
+```
+
+`ingredients` is `null` on a food that is not a recipe. The name of one of the
+user's own foods is its name now; the name of any other food is its name when
+the recipe was made. Only a recipe's name and brand can be changed: servings,
+a default serving and a photo are refused for a recipe as a
+`TrackCoreApiException` with reason `recipe_not_editable`.
+
 ### Voice log: speak again to change the meal
 
 `nlp.fromSpeech` turns a recording into a meal. To let the user add to it or
@@ -340,6 +365,17 @@ Future<void> onRecorded(Uint8List audio) async {
 `context` is always the previous result's `text`. Nothing is kept on the
 server between calls, so pass it every time. `nlp.search` takes the same
 option for typed text.
+
+Both calls also take `locale`, the user's language and country:
+
+```dart
+final meal = await client.nlp.search('a pint of milk and chips', locale: 'en-GB');
+```
+
+With `en-GB` "chips" are fries and a pint is 568 ml. With `en-US` chips are
+potato chips and a pint is 473 ml. Without it the sentence is read as written.
+A value that is not a language with an optional country (`en`, `en-GB`) is a
+`TrackCoreApiException` naming `locale`.
 
 - `context` may be at most 1000 characters. A longer one is a
   `TrackCoreApiException` with reason `context_too_long`; start a new meal.

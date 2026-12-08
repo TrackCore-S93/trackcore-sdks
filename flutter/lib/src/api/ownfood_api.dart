@@ -49,6 +49,12 @@ final class TrackCoreOwnFoodApi {
   /// [imageUrl] is an `https` link to a photo of the food that you host.
   /// TrackCore keeps the link and returns it as `Food.imageUrl`; it stores no
   /// image and never fetches this one.
+  ///
+  /// Leave [defaultServingId] out: the first serving is the default. A new
+  /// food's servings get their ids when it is created, so there is no id to
+  /// name yet, and one that matches no serving is a `TrackCoreApiException`
+  /// with code `serving_not_found`. To choose another default, pass it to
+  /// [updateCustom] with an id from the food that came back.
   Future<Food> createCustom({
     required String name,
     required List<CustomServing> servings,
@@ -89,7 +95,12 @@ final class TrackCoreOwnFoodApi {
   /// entry stores a copy of the food (P-002). A recipe that uses the food
   /// keeps the nutrition it was computed with.
   ///
-  /// A recipe cannot be edited here (`400 recipe_not_editable`).
+  /// Given a recipe's id it renames the recipe: [name] and [brand] are
+  /// applied and the recipe keeps its id, its ingredients and its nutrition.
+  /// [servings], [defaultServingId] and [imageUrl] are refused for a recipe
+  /// (`400 recipe_not_editable`, naming the one refused) and nothing in that
+  /// call is applied. [updateRecipe] is the same call with only the two a
+  /// recipe takes.
   ///
   /// Throws [ArgumentError] when nothing is passed to change, or when a value
   /// is passed together with the flag that removes it.
@@ -121,6 +132,47 @@ final class TrackCoreOwnFoodApi {
       // Caught here so it fails at the call site and not after a round trip.
       throw ArgumentError(
           'Nothing to change: pass a name, a brand, an imageUrl, servings or a defaultServingId');
+    }
+    final result = await _transport.post(
+      '/v1/foods/custom/${Uri.encodeComponent(foodId)}',
+      method: 'PATCH',
+      contentType: 'application/json',
+      body: _encode(body),
+    );
+    return Food.fromJson(result.body);
+  }
+
+  /// `PATCH /v1/foods/custom/{food_id}` with a recipe's id — rename a recipe.
+  ///
+  /// The recipe is renamed in place. Its id does not change, its ingredients
+  /// and nutrition are not touched or recomputed, and a favourite or a diary
+  /// entry that names it still finds it. So a saved meal is renamed with this
+  /// one call, not by creating a new recipe and deleting the old one.
+  ///
+  /// Only [name] and [brand] can be changed: a recipe's servings are computed
+  /// from its ingredients, and it carries no photo. Pass [removeBrand] to
+  /// take the brand off.
+  ///
+  /// Throws [ArgumentError] when nothing is passed to change, or when a brand
+  /// is passed together with [removeBrand].
+  Future<Food> updateRecipe(
+    String foodId, {
+    String? name,
+    String? brand,
+    bool removeBrand = false,
+  }) async {
+    if (foodId.isEmpty) {
+      throw ArgumentError.value(foodId, 'foodId', 'A food id is required');
+    }
+    if (brand != null && removeBrand) {
+      throw ArgumentError('Pass a brand or removeBrand, not both');
+    }
+    final body = <String, Object?>{
+      if (name != null) 'name': name,
+      if (brand != null || removeBrand) 'brand': brand,
+    };
+    if (body.isEmpty) {
+      throw ArgumentError('Nothing to change: pass a name or a brand');
     }
     final result = await _transport.post(
       '/v1/foods/custom/${Uri.encodeComponent(foodId)}',

@@ -131,7 +131,10 @@ final class HealthRejection {
   final int index;
 
   /// `unknown_type`, `unsupported_type`, `wrong_unit`, `out_of_range`,
-  /// `invalid_value`, `invalid_time` or `invalid_timezone`.
+  /// `invalid_value`, `invalid_time`, `invalid_timezone` or `outside_window`.
+  ///
+  /// `outside_window` is a record whose start is in a month the server keeps
+  /// no records for: older than about a year, or far in the future.
   final String code;
 
   /// The field at fault.
