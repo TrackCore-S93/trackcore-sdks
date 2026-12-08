@@ -8,7 +8,7 @@
  * in `test/fixtures/`, so it works with no key, no network and no running
  * backend. Point it at a real deployment with:
  *
- *   TRACKCORE_API_KEY=tc_sk_live_… TRACKCORE_BASE_URL=https://api.trackcore.dev \
+ *   TRACKCORE_API_KEY=tc_sk_live_… TRACKCORE_BASE_URL=https://api.trackcore.app \
  *     node examples/quickstart.mjs --live
  *
  * It covers: create a client → search → read one food → handle a `missing[]`

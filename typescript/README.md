@@ -245,7 +245,7 @@ gives you `tc_sk_live_…kM3`, which is what a dashboard shows.
 ```ts
 import { TrackCore } from "@trackcore/sdk";
 
-TrackCore.instance.configure({ apiKey: process.env.TRACKCORE_API_KEY!, baseUrl: "http://143.198.239.216" });
+TrackCore.instance.configure({ apiKey: process.env.TRACKCORE_API_KEY!, baseUrl: "https://api.trackcore.app" });
 await TrackCore.instance.initialize(user.id);   // names the user; with a secret key this sets X-External-Id and mints nothing
 await TrackCore.instance.diary.day({ date: "2026-11-12", timezone: "Europe/London" });
 TrackCore.instance.signOut();
