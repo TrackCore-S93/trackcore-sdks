@@ -79,16 +79,16 @@ package as a tarball, and npm, Bun, pnpm and yarn all install it from the URL
 (yarn 2 and later want the package name in front of it):
 
 ```sh
-npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.0/trackcore-react-native-0.13.0.tgz
-bun add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.0/trackcore-react-native-0.13.0.tgz
-pnpm add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.0/trackcore-react-native-0.13.0.tgz
-yarn add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.0/trackcore-react-native-0.13.0.tgz            # yarn 1
-yarn add @trackcore/react-native@https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.0/trackcore-react-native-0.13.0.tgz     # yarn 2 and later
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.1/trackcore-react-native-0.13.1.tgz
+bun add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.1/trackcore-react-native-0.13.1.tgz
+pnpm add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.1/trackcore-react-native-0.13.1.tgz
+yarn add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.1/trackcore-react-native-0.13.1.tgz            # yarn 1
+yarn add @trackcore/react-native@https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.1/trackcore-react-native-0.13.1.tgz     # yarn 2 and later
 ```
 
 The releases are listed at
 https://github.com/TrackCore-S93/trackcore-sdks/releases, tagged
-`react-native-vX.Y.Z`; change `0.13.0` (twice) to pin another one. The
+`react-native-vX.Y.Z`; change `0.13.1` (twice) to pin another one. The
 JavaScript SDK this package is built on (`@trackcore/sdk`) is pinned to its
 own release tarball in `package.json`, so it arrives built as well. The package
 lives in the `react-native` folder of a repository that holds every TrackCore
@@ -133,7 +133,7 @@ import { TrackCore } from "@trackcore/react-native";
 // Once, at app start.
 TrackCore.instance.configure({
   apiKey: "tc_pk_live_…",   // publishable. A tc_sk_ key throws here.
-  baseUrl: "http://143.198.239.216",
+  baseUrl: "https://api.trackcore.app",
 });
 
 // After your own sign-in. Names the user; the session is minted and renewed by the SDK.

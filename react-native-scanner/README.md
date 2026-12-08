@@ -26,7 +26,7 @@ the same arguments, except that yarn 2 and later want the package name in
 front of the tarball URL (`@trackcore/react-native@https://…`):
 
 ```sh
-npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.0/trackcore-react-native-0.13.0.tgz
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.1/trackcore-react-native-0.13.1.tgz
 npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-scanner-v0.1.0/trackcore-react-native-scanner-0.1.0.tgz
 npm install react-native-camera-kit
 ```

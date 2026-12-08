@@ -5,7 +5,7 @@ import 'pages.dart';
 
 const String _baseUrl = String.fromEnvironment(
   'TRACKCORE_BASE_URL',
-  defaultValue: 'http://143.198.239.216',
+  defaultValue: 'https://api.trackcore.app',
 );
 const String _apiKey = String.fromEnvironment('TRACKCORE_API_KEY');
 

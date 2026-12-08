@@ -39,7 +39,7 @@ class ProbeClient {
   /// Creates a client. [apiKey] is sent as `Authorization: Bearer`.
   ProbeClient({required this.baseUrl, required this.apiKey});
 
-  /// Gateway origin, with no path. Example: `http://143.198.239.216`.
+  /// Gateway origin, with no path. Example: `https://api.trackcore.app`.
   final String baseUrl;
 
   /// TrackCore token. Empty is allowed for `/healthz`.
