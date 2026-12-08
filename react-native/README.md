@@ -79,25 +79,25 @@ package as a tarball, and npm, Bun, pnpm and yarn all install it from the URL
 (yarn 2 and later want the package name in front of it):
 
 ```sh
-npm install https://github.com/TrackCore-S93/trackcore-sdk-react-native/releases/download/v0.10.0/trackcore-react-native-0.10.0.tgz
-bun add https://github.com/TrackCore-S93/trackcore-sdk-react-native/releases/download/v0.10.0/trackcore-react-native-0.10.0.tgz
-pnpm add https://github.com/TrackCore-S93/trackcore-sdk-react-native/releases/download/v0.10.0/trackcore-react-native-0.10.0.tgz
-yarn add https://github.com/TrackCore-S93/trackcore-sdk-react-native/releases/download/v0.10.0/trackcore-react-native-0.10.0.tgz            # yarn 1
-yarn add @trackcore/react-native@https://github.com/TrackCore-S93/trackcore-sdk-react-native/releases/download/v0.10.0/trackcore-react-native-0.10.0.tgz     # yarn 2 and later
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.0/trackcore-react-native-0.13.0.tgz
+bun add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.0/trackcore-react-native-0.13.0.tgz
+pnpm add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.0/trackcore-react-native-0.13.0.tgz
+yarn add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.0/trackcore-react-native-0.13.0.tgz            # yarn 1
+yarn add @trackcore/react-native@https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.0/trackcore-react-native-0.13.0.tgz     # yarn 2 and later
 ```
 
 The releases are listed at
-https://github.com/TrackCore-S93/trackcore-sdk-react-native/releases; change
-`v0.10.0` (twice) to pin another one. The JavaScript SDK this package is built
-on (`@trackcore/sdk`) is pinned to its own release tarball in `package.json`,
-so it arrives built as well. Installing from git
-(`npm install github:TrackCore-S93/trackcore-sdk-react-native#main`) also works
-under npm, whose `prepare` step builds `dist/` during the install. Bun does not
-run that step, so under Bun only the tarball works.
+https://github.com/TrackCore-S93/trackcore-sdks/releases, tagged
+`react-native-vX.Y.Z`; change `0.13.0` (twice) to pin another one. The
+JavaScript SDK this package is built on (`@trackcore/sdk`) is pinned to its
+own release tarball in `package.json`, so it arrives built as well. The package
+lives in the `react-native` folder of a repository that holds every TrackCore
+SDK, and no package manager installs from a folder of a git repository, so the
+tarball is the only way to install it.
 The optional barcode camera is a separate package,
-[`@trackcore/react-native-scanner`](https://github.com/TrackCore-S93/trackcore-sdk-react-native-scanner),
+[`@trackcore/react-native-scanner`](../react-native-scanner),
 and so is photo capture for a label, a meal or a fridge,
-[`@trackcore/react-native-capture`](https://github.com/TrackCore-S93/trackcore-sdk-react-native-capture).
+[`@trackcore/react-native-capture`](../react-native-capture).
 
 This package has **no native modules of its own**. It imports nothing from
 `react-native` at runtime: every platform dependency is injected, which is what
@@ -550,7 +550,7 @@ Clearing on every sign-in would throw away a warm device cache and make the
 next screen pay for a full body over a metered connection. The Flutter SDK
 makes the same call.
 
-[js-identity]: https://github.com/TrackCore-S93/trackcore-sdk-js#identifying-your-end-users
+[js-identity]: ../typescript/README.md#identifying-your-end-users
 
 ---
 

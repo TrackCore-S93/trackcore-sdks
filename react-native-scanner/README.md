@@ -19,15 +19,15 @@ A miss from the server is a result. A missing declaration is
 
 ## Installation
 
-The package is not on the npm registry. The core is installed from the built
-tarball on its release; this package has no build step and is installed from
-its git repository. Shown with npm; `bun add`, `pnpm add` and `yarn add` take
+The package is not on the npm registry. Both it and the core are installed
+from the tarball on their release; this package has no build step, so its
+tarball is its source. Shown with npm; `bun add`, `pnpm add` and `yarn add` take
 the same arguments, except that yarn 2 and later want the package name in
 front of the tarball URL (`@trackcore/react-native@https://…`):
 
 ```sh
-npm install https://github.com/TrackCore-S93/trackcore-sdk-react-native/releases/download/v0.2.0/trackcore-react-native-0.2.0.tgz
-npm install github:TrackCore-S93/trackcore-sdk-react-native-scanner#main
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.0/trackcore-react-native-0.13.0.tgz
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-scanner-v0.1.0/trackcore-react-native-scanner-0.1.0.tgz
 npm install react-native-camera-kit
 ```
 

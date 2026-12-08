@@ -1,9 +1,8 @@
-name: Checks
+# Types, tests and packaging for every SDK in the repository, on every push
+# and pull request. Each SDK is its own job, so one failing package does not
+# hide the result of another.
 
-# Analysis and tests for the three packages, on every push and pull request.
-#
-# This repository had no workflow at all: the SDK is installed straight from
-# main, so every commit was a release that nothing had checked.
+name: Checks
 
 on:
   push:
@@ -18,7 +17,43 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
+  node:
+    name: ${{ matrix.package }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [typescript, react-native, react-native-scanner, react-native-capture]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.package }}/package-lock.json
+      - run: npm ci
+      - name: Types
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: The package installs as a customer gets it
+        run: |
+          set -eu
+          # The same tarball the release workflow attaches. A package with a
+          # build step must ship dist/; the two add-ons ship TypeScript source.
+          npm pack
+          if [ "$(node -p "Boolean(require('./package.json').scripts.build)")" = "true" ]; then
+            tar tzf ./*.tgz | grep -q '^package/dist/' || { echo "no dist/ in the package" >&2; exit 1; }
+          else
+            tar tzf ./*.tgz | grep -q '^package/src/' || { echo "no src/ in the package" >&2; exit 1; }
+          fi
+
+  flutter:
+    name: ${{ matrix.package }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -40,3 +75,19 @@ jobs:
         run: flutter analyze
       - name: Tests
         run: flutter test
+
+  identity-contract:
+    name: identity contract copies agree
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare the three copies
+        run: |
+          set -eu
+          # The Flutter tests read the copy at the root; the TypeScript and
+          # React Native tests each read the copy in their own folder, because
+          # that is the folder npm packs. They state one contract and must not
+          # drift.
+          cmp identity-contract.json typescript/identity-contract.json
+          cmp identity-contract.json react-native/identity-contract.json

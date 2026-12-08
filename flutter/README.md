@@ -40,7 +40,7 @@ The package is consumed from its git repository:
 dependencies:
   trackcore:
     git:
-      url: https://github.com/TrackCore-S93/trackcore-sdk-flutter.git
+      url: https://github.com/TrackCore-S93/trackcore-sdks.git
       path: flutter
 ```
 

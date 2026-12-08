@@ -23,7 +23,7 @@ the session with `camera_permission_missing` or `camera_permission_denied`.
 dependencies:
   trackcore_scanner:
     git:
-      url: https://github.com/TrackCore-S93/trackcore-sdk-flutter.git
+      url: https://github.com/TrackCore-S93/trackcore-sdks.git
       path: flutter_scanner
 ```
 

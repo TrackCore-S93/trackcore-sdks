@@ -37,19 +37,19 @@ package as a tarball, and npm, Bun, pnpm and yarn all install it from the URL
 (yarn 2 and later want the package name in front of it):
 
 ```sh
-npm install https://github.com/TrackCore-S93/trackcore-sdk-js/releases/download/v0.10.0/trackcore-sdk-0.10.0.tgz
-bun add https://github.com/TrackCore-S93/trackcore-sdk-js/releases/download/v0.3.1/trackcore-sdk-0.3.1.tgz
-pnpm add https://github.com/TrackCore-S93/trackcore-sdk-js/releases/download/v0.3.1/trackcore-sdk-0.3.1.tgz
-yarn add https://github.com/TrackCore-S93/trackcore-sdk-js/releases/download/v0.3.1/trackcore-sdk-0.3.1.tgz            # yarn 1
-yarn add @trackcore/sdk@https://github.com/TrackCore-S93/trackcore-sdk-js/releases/download/v0.3.1/trackcore-sdk-0.3.1.tgz     # yarn 2 and later
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.13.0/trackcore-sdk-0.13.0.tgz
+bun add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.13.0/trackcore-sdk-0.13.0.tgz
+pnpm add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.13.0/trackcore-sdk-0.13.0.tgz
+yarn add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.13.0/trackcore-sdk-0.13.0.tgz            # yarn 1
+yarn add @trackcore/sdk@https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.13.0/trackcore-sdk-0.13.0.tgz     # yarn 2 and later
 ```
 
 The releases are listed at
-https://github.com/TrackCore-S93/trackcore-sdk-js/releases; change `v0.2.0`
-(twice) to pin another one. Installing from git
-(`npm install github:TrackCore-S93/trackcore-sdk-js#main`) also works under
-npm, whose `prepare` step builds `dist/` during the install. Bun does not run
-that step, so under Bun only the tarball works.
+https://github.com/TrackCore-S93/trackcore-sdks/releases, tagged
+`typescript-vX.Y.Z`; change `0.13.0` (twice) to pin another one. The package
+lives in the `typescript` folder of a repository that holds every TrackCore
+SDK, and no package manager installs from a folder of a git repository, so the
+tarball is the only way to install it.
 
 ---
 

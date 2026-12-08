@@ -22,7 +22,7 @@ picker's own code and not an HTTP error from TrackCore.
 dependencies:
   trackcore_label:
     git:
-      url: https://github.com/TrackCore-S93/trackcore-sdk-flutter.git
+      url: https://github.com/TrackCore-S93/trackcore-sdks.git
       path: flutter_label
 ```
 

@@ -5,8 +5,8 @@ description: >-
   from the gallery, then send it through the core SDK. The core SDK does not
   depend on this package, so an app that never reads a label links no picker.
 version: 0.2.0
-repository: https://github.com/TrackCore-S93/trackcore-sdk-flutter
-issue_tracker: https://github.com/TrackCore-S93/trackcore-sdk-flutter/issues
+repository: https://github.com/TrackCore-S93/trackcore-sdks/tree/main/flutter_label
+issue_tracker: https://github.com/TrackCore-S93/trackcore-sdks/issues
 
 environment:
   sdk: ^3.12.0
@@ -22,7 +22,7 @@ dependencies:
   # conflict with the app's own `trackcore` git dependency at HEAD.
   trackcore:
     git:
-      url: https://github.com/TrackCore-S93/trackcore-sdk-flutter.git
+      url: https://github.com/TrackCore-S93/trackcore-sdks.git
       path: flutter
 
 dev_dependencies:

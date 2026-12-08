@@ -3,7 +3,7 @@
  *
  * The dependency is the TrackCore JavaScript SDK, pinned in package.json to
  * the built tarball of one of its releases
- * (`TrackCore-S93/trackcore-sdk-js`). The tarball ships `dist/`, and this
+ * (`typescript/` in this repository). The tarball ships `dist/`, and this
  * package resolves `main` → `dist/index.cjs`, the same pre-bundled file a
  * customer's Metro bundle executes. A missing `dist` means the dependency was
  * installed some other way (a git checkout, which carries no build), and then

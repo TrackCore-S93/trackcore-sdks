@@ -48,12 +48,12 @@ photo is kept near 512 pixels, which fits the recognition provider's limit.
 
 ## Installation
 
-The package ships TypeScript source, which Metro compiles, so it installs from
-git under every package manager. The core comes from its release tarball.
+The package ships TypeScript source, which Metro compiles, so there is no
+build step. It and the core are installed from the tarball on their release.
 
 ```sh
-npm install https://github.com/TrackCore-S93/trackcore-sdk-react-native/releases/download/v0.2.0/trackcore-react-native-0.2.0.tgz
-npm install github:TrackCore-S93/trackcore-sdk-react-native-capture#main
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.0/trackcore-react-native-0.13.0.tgz
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-capture-v0.2.0/trackcore-react-native-capture-0.2.0.tgz
 npm install react-native-image-picker
 ```
 

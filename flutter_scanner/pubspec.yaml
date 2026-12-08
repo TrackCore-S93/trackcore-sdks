@@ -4,8 +4,8 @@ description: >-
   TrackCore barcode camera for Flutter. Optional. The core SDK does not depend
   on it, so an app that only searches for food links no camera plugin.
 version: 0.1.0
-repository: https://github.com/TrackCore-S93/trackcore-sdk-flutter
-issue_tracker: https://github.com/TrackCore-S93/trackcore-sdk-flutter/issues
+repository: https://github.com/TrackCore-S93/trackcore-sdks/tree/main/flutter_scanner
+issue_tracker: https://github.com/TrackCore-S93/trackcore-sdks/issues
 
 environment:
   sdk: ^3.12.0
@@ -22,7 +22,7 @@ dependencies:
   # conflict with the app's own `trackcore` git dependency at HEAD.
   trackcore:
     git:
-      url: https://github.com/TrackCore-S93/trackcore-sdk-flutter.git
+      url: https://github.com/TrackCore-S93/trackcore-sdks.git
       path: flutter
 
 dev_dependencies:

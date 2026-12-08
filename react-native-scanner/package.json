@@ -6,7 +6,8 @@
   "private": true,
   "repository": {
     "type": "git",
-    "url": "https://github.com/TrackCore-S93/trackcore-sdk-react-native-scanner.git"
+    "url": "https://github.com/TrackCore-S93/trackcore-sdks.git",
+    "directory": "react-native-scanner"
   },
   "main": "./src/index.ts",
   "types": "./src/index.ts",
