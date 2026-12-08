@@ -37,16 +37,16 @@ package as a tarball, and npm, Bun, pnpm and yarn all install it from the URL
 (yarn 2 and later want the package name in front of it):
 
 ```sh
-npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.13.0/trackcore-sdk-0.13.0.tgz
-bun add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.13.0/trackcore-sdk-0.13.0.tgz
-pnpm add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.13.0/trackcore-sdk-0.13.0.tgz
-yarn add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.13.0/trackcore-sdk-0.13.0.tgz            # yarn 1
-yarn add @trackcore/sdk@https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.13.0/trackcore-sdk-0.13.0.tgz     # yarn 2 and later
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.13.1/trackcore-sdk-0.13.1.tgz
+bun add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.13.1/trackcore-sdk-0.13.1.tgz
+pnpm add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.13.1/trackcore-sdk-0.13.1.tgz
+yarn add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.13.1/trackcore-sdk-0.13.1.tgz            # yarn 1
+yarn add @trackcore/sdk@https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.13.1/trackcore-sdk-0.13.1.tgz     # yarn 2 and later
 ```
 
 The releases are listed at
 https://github.com/TrackCore-S93/trackcore-sdks/releases, tagged
-`typescript-vX.Y.Z`; change `0.13.0` (twice) to pin another one. The package
+`typescript-vX.Y.Z`; change `0.13.1` (twice) to pin another one. The package
 lives in the `typescript` folder of a repository that holds every TrackCore
 SDK, and no package manager installs from a folder of a git repository, so the
 tarball is the only way to install it.
@@ -559,7 +559,9 @@ the class form shake as well would mean resources opt-in at construction, which
 is an API design change and is flagged for the team rather than taken here.
 
 `apiKey` falls back to `TRACKCORE_API_KEY` and `baseUrl` to
-`TRACKCORE_BASE_URL`, both from a real process environment only.
+`TRACKCORE_BASE_URL`, both from a real process environment only. With neither,
+`baseUrl` is `https://api.trackcore.app` (from 0.13.1; earlier versions
+defaulted to a hostname that was never brought up, so they need `baseUrl` set).
 
 ### Reading a result
 

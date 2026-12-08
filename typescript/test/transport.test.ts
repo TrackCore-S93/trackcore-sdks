@@ -60,7 +60,7 @@ function scripted(steps: Scripted[]): FetchLike & { calls: { url: string; init: 
 
 function transport(fetchImpl: FetchLike, overrides: Record<string, unknown> = {}): Transport {
   return new Transport({
-    baseUrl: "https://api.trackcore.dev",
+    baseUrl: "https://api.trackcore.app",
     credential: Credential.create(SECRET),
     fetch: fetchImpl,
     // No real sleeping: the backoff policy is asserted in retry.test.ts.
@@ -82,7 +82,7 @@ describe("a successful request", () => {
     expect(result.etag).toBe('W/"tag"');
 
     const call = fetchImpl.calls[0];
-    expect(call?.url).toBe("https://api.trackcore.dev/v1/foods/tc_food_x");
+    expect(call?.url).toBe("https://api.trackcore.app/v1/foods/tc_food_x");
     const headers = call?.init.headers as Record<string, string>;
     expect(headers["Authorization"]).toBe(`Bearer ${SECRET}`);
     expect(headers["Accept"]).toBe("application/json");
@@ -364,7 +364,7 @@ describe("configuration", () => {
     try {
       expect(
         () =>
-          new Transport({ baseUrl: "https://api.trackcore.dev", credential: Credential.create(SECRET) }),
+          new Transport({ baseUrl: "https://api.trackcore.app", credential: Credential.create(SECRET) }),
       ).toThrow(/Node 18/);
     } finally {
       vi.unstubAllGlobals();
@@ -374,7 +374,7 @@ describe("configuration", () => {
 
   it("strips a trailing slash from the base URL", async () => {
     const fetchImpl = scripted([{ status: 200, body: "{}" }]);
-    await transport(fetchImpl, { baseUrl: "https://api.trackcore.dev///" }).request({ path: "/healthz" });
-    expect(fetchImpl.calls[0]?.url).toBe("https://api.trackcore.dev/healthz");
+    await transport(fetchImpl, { baseUrl: "https://api.trackcore.app///" }).request({ path: "/healthz" });
+    expect(fetchImpl.calls[0]?.url).toBe("https://api.trackcore.app/healthz");
   });
 });

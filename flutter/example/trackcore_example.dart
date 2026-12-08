@@ -38,7 +38,7 @@ Future<void> main() async {
   // constructor that accepts one at all.
   final client = TrackCoreClient.publishable(
     publishableKey: live ? key : 'tc_pk_test_${'a' * 40}',
-    baseUrl: Uri.parse(baseUrl ?? 'https://api.trackcore.dev'),
+    baseUrl: Uri.parse(baseUrl ?? 'https://api.trackcore.app'),
     httpAdapter: live ? null : _ReplayAdapter(),
     onResponse: (meta) => stdout.writeln(
       '  → ${meta.method} ${meta.path} '

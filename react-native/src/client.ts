@@ -129,7 +129,7 @@ import { createReactNativeFetch, VERSION } from "./fetch";
 export { VERSION };
 
 /** Where the device SDK points when nothing says otherwise. */
-export const DEFAULT_BASE_URL = "https://api.trackcore.dev";
+export const DEFAULT_BASE_URL = "https://api.trackcore.app";
 
 export interface TrackCoreClientOptions {
   /**

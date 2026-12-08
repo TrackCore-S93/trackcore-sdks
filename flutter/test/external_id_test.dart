@@ -18,7 +18,7 @@ void main() {
     final adapter = FakeAdapter([...replies]);
     final c = TrackCoreClient.publishable(
       publishableKey: testPublishableKey,
-      baseUrl: Uri.parse('https://api.trackcore.dev'),
+      baseUrl: Uri.parse('https://api.trackcore.app'),
       httpAdapter: adapter,
       retryPolicy: TrackCoreRetryPolicy.none(),
       cacheOptions: cacheOptions,

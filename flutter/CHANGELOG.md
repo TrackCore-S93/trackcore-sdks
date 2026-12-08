@@ -6,6 +6,19 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.12.1] - 2026-12-08
+
+### Fixed
+
+- The default API root is `https://api.trackcore.app`. `defaultTrackCoreBaseUrl`
+  named a hostname that was never brought up, so a client built without
+  `baseUrl` could not connect. A client that passes `baseUrl` is unaffected.
+
+### Changed
+
+- The package moved to `https://github.com/TrackCore-S93/trackcore-sdks`, under
+  `flutter/`. Point the `git:` dependency's `url` there; the `path` is the same.
+
 ## [0.12.0] - 2026-12-08
 
 ### Added

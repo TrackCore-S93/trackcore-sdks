@@ -39,7 +39,7 @@ describe("users.delete", () => {
     const { client: tc, calls } = client(RECEIPT);
     const receipt = await tc.users.delete("user_42");
 
-    expect(calls).toEqual([{ url: "https://api.trackcore.dev/v1/users/user_42", method: "DELETE" }]);
+    expect(calls).toEqual([{ url: "https://api.trackcore.app/v1/users/user_42", method: "DELETE" }]);
     expect(receipt.external_id).toBe("user_42");
     expect(receipt.status).toBe("completed");
     expect(receipt.replayed).toBe(false);
@@ -67,7 +67,7 @@ describe("users.delete", () => {
   it("percent-encodes an id that needs it", async () => {
     const { client: tc, calls } = client(RECEIPT);
     await tc.users.delete("alice@example.com");
-    expect(calls[0]?.url).toBe("https://api.trackcore.dev/v1/users/alice%40example.com");
+    expect(calls[0]?.url).toBe("https://api.trackcore.app/v1/users/alice%40example.com");
   });
 
   it("refuses a padded id before anything is sent, with the shared reason", async () => {

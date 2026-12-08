@@ -41,7 +41,7 @@ import {
   type Serving,
 } from "../src";
 
-const BASE_URL = process.env["TRACKCORE_BASE_URL"] ?? "https://api.trackcore.dev";
+const BASE_URL = process.env["TRACKCORE_BASE_URL"] ?? "https://api.trackcore.app";
 
 /**
  * **A publishable key.** `tc_pk_live_…` or `tc_pk_test_…`.

@@ -112,7 +112,7 @@ final class TrackCoreTransport {
   })  : _sleep = sleep ?? Future.delayed,
         _clock = clock ?? DateTime.now;
 
-  /// The API root, for example `https://api.trackcore.dev`.
+  /// The API root, for example `https://api.trackcore.app`.
   final Uri baseUrl;
 
   /// The credential sent on every request.

@@ -20,7 +20,7 @@ const String _publishableKey =
     String.fromEnvironment('TRACKCORE_PUBLISHABLE_KEY');
 const String _baseUrl = String.fromEnvironment(
   'TRACKCORE_BASE_URL',
-  defaultValue: 'https://api.trackcore.dev',
+  defaultValue: 'https://api.trackcore.app',
 );
 
 void main() => runApp(const TrackCoreExampleApp());

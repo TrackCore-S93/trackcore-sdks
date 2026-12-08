@@ -23,7 +23,7 @@ void main() {
     final slept = <Duration>[];
     final seen = <TrackCoreResponseMeta>[];
     final transport = TrackCoreTransport(
-      baseUrl: Uri.parse('https://api.trackcore.dev'),
+      baseUrl: Uri.parse('https://api.trackcore.app'),
       apiKey: TrackCoreApiKey.parse(testPublishableKey),
       adapter: adapter,
       retryPolicy: policy ??

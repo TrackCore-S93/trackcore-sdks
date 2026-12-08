@@ -158,7 +158,7 @@ describe("the header", () => {
     const probe = harness('{"status":"ok","version":"0.1.0"}');
     probe.client.setUser("user_probe");
     await probe.client.health();
-    expect(probe.calls[0]!.url).toBe("https://api.trackcore.dev/healthz");
+    expect(probe.calls[0]!.url).toBe("https://api.trackcore.app/healthz");
     expect(probe.calls[0]!.headers[EXTERNAL_ID_HEADER]).toBe("user_probe");
   });
 

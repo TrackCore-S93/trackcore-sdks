@@ -30,7 +30,7 @@ import 'users_api.dart';
 const String trackCoreSdkVersion = '0.3.1';
 
 /// The default API root.
-final Uri defaultTrackCoreBaseUrl = Uri.parse('https://api.trackcore.dev');
+final Uri defaultTrackCoreBaseUrl = Uri.parse('https://api.trackcore.app');
 
 /// A configured TrackCore client.
 ///

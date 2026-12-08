@@ -38,7 +38,7 @@ describe("search", () => {
     const { client: tc, urls } = client(fixture("search_apple.json"));
     const page = await tc.foods.search({ q: "apple", pageSize: 2 });
 
-    expect(urls[0]).toBe("https://api.trackcore.dev/v1/foods/search?q=apple&page_size=2");
+    expect(urls[0]).toBe("https://api.trackcore.app/v1/foods/search?q=apple&page_size=2");
     expect(page.query).toBe("apple");
     // D-002 / P-007: the response says what kind of search ran, every time.
     expect(page.search_type).toBe("keyword");
@@ -135,7 +135,7 @@ describe("detail read", () => {
   it("reads one food", async () => {
     const { client: tc, urls } = client(fixture("food_detail.json"));
     const food = await tc.foods.get(APPLE_ID);
-    expect(urls[0]).toBe(`https://api.trackcore.dev/v1/foods/${APPLE_ID}`);
+    expect(urls[0]).toBe(`https://api.trackcore.app/v1/foods/${APPLE_ID}`);
     expect(food.food_id).toBe(APPLE_ID);
     expect(food.food_type).toBe("search_food");
     expect(food.name).toBe("Apples");
@@ -191,7 +191,7 @@ describe("detail read", () => {
   it("encodes the id into the path", async () => {
     const { client: tc, urls } = client(fixture("food_detail.json"));
     await tc.foods.get("tc food/../x");
-    expect(urls[0]).toBe("https://api.trackcore.dev/v1/foods/tc%20food%2F..%2Fx");
+    expect(urls[0]).toBe("https://api.trackcore.app/v1/foods/tc%20food%2F..%2Fx");
   });
 
   it("refuses an empty id at the call site", async () => {
@@ -278,7 +278,7 @@ describe("barcode lookup", () => {
   it("keeps the decimal lexeme and does not throw on a miss", async () => {
     const { client: tc, urls } = client(hit);
     const found = await tc.barcode.lookup("3017624010701");
-    expect(urls[0]).toBe("https://api.trackcore.dev/v1/foods/barcode/3017624010701");
+    expect(urls[0]).toBe("https://api.trackcore.app/v1/foods/barcode/3017624010701");
     expect(found.status).toBe("found");
     expect(found.food?.servings[0]?.metric_amount).toEqual(new Decimal("138.000"));
     expect("scan" in tc.barcode).toBe(false);

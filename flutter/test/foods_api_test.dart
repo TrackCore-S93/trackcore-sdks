@@ -11,7 +11,7 @@ void main() {
     final adapter = FakeAdapter(replies);
     final c = TrackCoreClient.publishable(
       publishableKey: testPublishableKey,
-      baseUrl: Uri.parse('https://api.trackcore.dev'),
+      baseUrl: Uri.parse('https://api.trackcore.app'),
       httpAdapter: adapter,
       retryPolicy: TrackCoreRetryPolicy.none(),
     );
@@ -215,7 +215,7 @@ void main() {
       final uri = adapter.sent.single.uri;
       // The separators are escaped, so the id cannot climb out of the route.
       expect(uri.toString(),
-          'https://api.trackcore.dev/v1/foods/tc_food_..%2F..%2F..%2Fadmin');
+          'https://api.trackcore.app/v1/foods/tc_food_..%2F..%2F..%2Fadmin');
       expect(uri.pathSegments, ['v1', 'foods', 'tc_food_../../../admin']);
       expect(uri.pathSegments, hasLength(3));
     });
