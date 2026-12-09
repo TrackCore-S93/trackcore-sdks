@@ -132,7 +132,7 @@ import type { JsonObject } from "./json.js";
 import type { AutocompleteResults, BarcodeLookup, BatchReadResult, Food, NlpResult, SearchResults } from "./models.js";
 
 /** The SDK version, stamped into the `User-Agent`. Kept in step with package.json. */
-export const VERSION = "0.13.1";
+export const VERSION = "0.13.2";
 
 /** Where the SDK points when neither `baseUrl` nor `TRACKCORE_BASE_URL` says otherwise. */
 export const DEFAULT_BASE_URL = "https://api.trackcore.app";

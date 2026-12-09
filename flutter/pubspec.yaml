@@ -3,7 +3,7 @@ description: >-
   TrackCore Flutter/Dart SDK core. Typed, null-safe access to the TrackCore
   nutrition API, with exact decimal nutrient values and a closed error
   enumeration.
-version: 0.12.1
+version: 0.12.2
 repository: https://github.com/TrackCore-S93/trackcore-sdks/tree/main/flutter
 issue_tracker: https://github.com/TrackCore-S93/trackcore-sdks/issues
 documentation: https://docs.trackcore.dev

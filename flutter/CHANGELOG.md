@@ -6,6 +6,19 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.12.2] - 2026-12-09
+
+### Changed
+
+- `health.upload`: the notes say `timezone` is required unless every record
+  carries its own. The server answers `400 timezone_required` when neither is
+  given; it used to answer 200 with every record rejected.
+- The README says a Flutter web build cannot reach the API today: the server
+  sends no CORS headers, so a browser blocks the call.
+
+No change to the public surface. New `reason` values from the server arrive as
+plain strings, as before.
+
 ## [0.12.1] - 2026-12-08
 
 ### Fixed
