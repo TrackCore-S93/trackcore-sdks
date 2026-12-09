@@ -16,6 +16,9 @@ Each folder is a complete package with its own readme, tests and licence.
 The API is served at `https://api.trackcore.app`; its documentation is at
 https://api.trackcore.app/developer/.
 
+Changing something here? [`AGENTS.md`](AGENTS.md) has the commands, the release
+steps and the rules.
+
 ## Installing
 
 The TypeScript and React Native packages are installed from this repository's
