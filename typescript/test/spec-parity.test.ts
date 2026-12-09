@@ -24,8 +24,17 @@ import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const SPEC_PATH = join(import.meta.dirname, "..", "..", "..", "contracts", "openapi.yaml");
-const available = existsSync(SPEC_PATH);
+// The contract is in the `track-core` repository. It is looked for where
+// TRACKCORE_CONTRACT says, then in a `track-core` checkout beside this
+// repository, which is how the two sit on a developer's machine. The path
+// this file used before the SDKs moved to their own repository pointed at
+// nothing, so every test below was skipping without a word.
+const SPEC_PATH =
+  [
+    process.env["TRACKCORE_CONTRACT"],
+    join(import.meta.dirname, "..", "..", "..", "track-core", "contracts", "openapi.yaml"),
+  ].find((path): path is string => typeof path === "string" && path !== "" && existsSync(path)) ?? "";
+const available = SPEC_PATH !== "";
 const spec = available ? readFileSync(SPEC_PATH, "utf8").split("\n") : [];
 
 /** The lines of one `components/schemas` entry, excluding its own name line. */

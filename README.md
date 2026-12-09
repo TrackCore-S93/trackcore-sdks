@@ -4,7 +4,7 @@ The client SDKs for the TrackCore API, one folder each.
 
 | Folder | SDK | For |
 |---|---|---|
-| [`typescript/`](typescript) | `@trackcore/sdk` | A backend (secret key) or a browser (publishable key) |
+| [`typescript/`](typescript) | `@trackcore/sdk` | A backend, with a secret key. Not a web page: the API does not answer calls from a browser |
 | [`react-native/`](react-native) | `@trackcore/react-native` | A React Native or Expo app |
 | [`react-native-scanner/`](react-native-scanner) | `@trackcore/react-native-scanner` | Add-on: a barcode camera |
 | [`react-native-capture/`](react-native-capture) | `@trackcore/react-native-capture` | Add-on: label, meal and fridge photos from the camera or gallery |

@@ -9,9 +9,11 @@
 /// It is deliberately a **key-set** check, which is the same limit the
 /// generator's own gate 2 has: types and nullability stay prose.
 ///
-/// The spec is read from `../../contracts/openapi.yaml` relative to this
-/// package. If it is not there — a sparse checkout, or an SDK extracted on its
-/// own — the group skips rather than fails.
+/// The spec is in the `track-core` repository. It is read from where
+/// `TRACKCORE_CONTRACT` says, else from a `track-core` checkout beside this
+/// repository (`../../track-core/contracts/openapi.yaml` relative to this
+/// package). If neither is there — an SDK extracted on its own — the group
+/// skips rather than fails.
 library;
 
 import 'dart:io';
@@ -73,7 +75,10 @@ const Map<String, Set<String>> modelKeys = {
 };
 
 void main() {
-  final spec = File('../../contracts/openapi.yaml');
+  final named = Platform.environment['TRACKCORE_CONTRACT'] ?? '';
+  final spec = File(
+    named.isNotEmpty ? named : '../../track-core/contracts/openapi.yaml',
+  );
   final hasSpec = spec.existsSync();
   final source = hasSpec ? spec.readAsStringSync() : '';
 

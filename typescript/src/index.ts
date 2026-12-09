@@ -1,5 +1,5 @@
 /**
- * TrackCore Web / JavaScript SDK — the public surface.
+ * TrackCore JavaScript SDK — the public surface.
  *
  * **Server capabilities only** (D-015). There is no device health-store
  * sync, no voice and no camera in this SDK: not as a method that

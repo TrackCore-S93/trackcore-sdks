@@ -88,9 +88,9 @@ final class HealthRecordInput {
 ///
 /// ## A manual entry is a batch of one
 ///
-/// `log([HealthRecordInput(type: 'water', value: TcDecimal.parse('250'))])`
-/// with the default `platform` of `app` and, with no `startAt`, the moment it
-/// was sent.
+/// `log([HealthRecordInput(type: 'water', value: TcDecimal.parse('250'))],
+/// timezone: 'Europe/London')` with the default `platform` of `app` and, with
+/// no `startAt`, the moment it was sent.
 final class TrackCoreHealthApi {
   /// Wraps a transport. Created by `TrackCoreClient`.
   const TrackCoreHealthApi(this._transport);
@@ -100,7 +100,9 @@ final class TrackCoreHealthApi {
   /// `POST /v1/health/records` — log a batch.
   ///
   /// [platform] is `app` (the default), `healthkit` or `health_connect`.
-  /// [timezone] applies to records that carry none. A record the server
+  /// [timezone] applies to records that carry none, and is required unless
+  /// every record has its own: without one the server answers
+  /// `400 timezone_required`. A record the server
   /// cannot take is a [HealthRejection], never a failed batch; the others
   /// land. A record is identified by its type, id and start, so sending the
   /// same reading twice stores it once.

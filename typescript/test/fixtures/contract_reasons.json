@@ -33,7 +33,7 @@
       "code": "image_fetch_failed",
       "status": 400,
       "domain": "image",
-      "message_template": "image_url must be an http or https URL that carries no credentials.",
+      "message_template": "image_url must be an http or https URL at a public address, carrying no credentials.",
       "required_fields": []
     },
     {
@@ -93,6 +93,14 @@
       "required_fields": []
     },
     {
+      "reason": "scale_quantity_too_large",
+      "code": "invalid_quantity",
+      "status": 400,
+      "domain": "foods",
+      "message_template": "quantity may be at most 10000, the most of one serving a diary entry can hold.",
+      "required_fields": []
+    },
+    {
       "reason": "already_exists",
       "code": "invalid_request",
       "status": 400,
@@ -116,6 +124,14 @@
       "status": 400,
       "domain": "nlp",
       "message_template": "A recording is required, in the multipart field `audio`.",
+      "required_fields": []
+    },
+    {
+      "reason": "audio_too_large",
+      "code": "invalid_request",
+      "status": 400,
+      "domain": "nlp",
+      "message_template": "The recording is larger than 10 MiB, the most one request may carry.",
       "required_fields": []
     },
     {
@@ -189,6 +205,16 @@
       ]
     },
     {
+      "reason": "diary_day_full",
+      "code": "invalid_request",
+      "status": 400,
+      "domain": "diary",
+      "message_template": "A day may hold at most {limit} entries. Remove some before adding more.",
+      "required_fields": [
+        "limit"
+      ]
+    },
+    {
       "reason": "edit_empty",
       "code": "invalid_request",
       "status": 400,
@@ -219,6 +245,16 @@
       "domain": "platform",
       "message_template": "The body's external_id does not match the X-External-Id header; the header is authoritative.",
       "required_fields": []
+    },
+    {
+      "reason": "field_repeated",
+      "code": "invalid_request",
+      "status": 400,
+      "domain": "platform",
+      "message_template": "{parameter} appears more than once in the body.",
+      "required_fields": [
+        "parameter"
+      ]
     },
     {
       "reason": "food_id_required",
@@ -263,6 +299,14 @@
       "status": 400,
       "domain": "diary",
       "message_template": "Send at least one of calories, targets, water_ml or steps.",
+      "required_fields": []
+    },
+    {
+      "reason": "goal_energy_stated_twice",
+      "code": "invalid_request",
+      "status": 400,
+      "domain": "diary",
+      "message_template": "calories and targets.energy state different amounts. Send one of them, or the same amount in both.",
       "required_fields": []
     },
     {
@@ -386,6 +430,14 @@
       ]
     },
     {
+      "reason": "meal_on_another_day",
+      "code": "invalid_request",
+      "status": 400,
+      "domain": "diary",
+      "message_template": "local_date is not the day of the meal named by meal_id. Leave local_date out to use the meal's day.",
+      "required_fields": []
+    },
+    {
       "reason": "meal_retime_incomplete",
       "code": "invalid_request",
       "status": 400,
@@ -436,6 +488,34 @@
       "required_fields": []
     },
     {
+      "reason": "nutrition_not_plausible",
+      "code": "invalid_request",
+      "status": 400,
+      "domain": "foods",
+      "message_template": "{parameter} is larger than the amount it is part of: a part of a nutrient above the whole, or a nutrient heavier than the serving.",
+      "required_fields": [
+        "parameter"
+      ]
+    },
+    {
+      "reason": "own_food_limit_reached",
+      "code": "invalid_request",
+      "status": 400,
+      "domain": "foods",
+      "message_template": "An end user may keep at most {limit} custom foods and recipes. Delete some before adding more.",
+      "required_fields": [
+        "limit"
+      ]
+    },
+    {
+      "reason": "owner_already_exists",
+      "code": "invalid_request",
+      "status": 400,
+      "domain": "console",
+      "message_template": "The customer already has an owner. Invite this person as admin or member.",
+      "required_fields": []
+    },
+    {
       "reason": "parameter_invalid",
       "code": "invalid_request",
       "status": 400,
@@ -477,6 +557,16 @@
       "status": 400,
       "domain": "platform",
       "message_template": "The range may span at most {limit} days.",
+      "required_fields": [
+        "limit"
+      ]
+    },
+    {
+      "reason": "recipe_energy_too_large",
+      "code": "invalid_request",
+      "status": 400,
+      "domain": "foods",
+      "message_template": "One serving of the recipe would hold more than {limit} kcal. Raise recipe_servings or lower the ingredient quantities.",
       "required_fields": [
         "limit"
       ]
@@ -547,6 +637,16 @@
       "message_template": "ttl_seconds may be at most {limit}.",
       "required_fields": [
         "limit"
+      ]
+    },
+    {
+      "reason": "text_not_accepted",
+      "code": "invalid_request",
+      "status": 400,
+      "domain": "platform",
+      "message_template": "{parameter} contains a character that is not accepted, such as a NUL or another control character.",
+      "required_fields": [
+        "parameter"
       ]
     },
     {

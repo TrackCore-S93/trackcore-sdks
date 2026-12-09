@@ -1,8 +1,10 @@
-# TrackCore Web / JavaScript SDK
+# TrackCore JavaScript SDK
 
 A thin, typed HTTP client for the TrackCore nutrition API (T-108, SDK-W1…SDK-W5,
 D-015). TypeScript, strict mode, **zero runtime dependencies**, ESM and CJS,
-Node 18.17+ and modern browsers.
+Node 18.17+ and other server runtimes.
+
+**It does not run in a web page.** The API sends no CORS headers, so a browser blocks any call a page makes to it. Call TrackCore from your server, or from a mobile app with the React Native or Flutter SDK.
 
 **No voice, no camera, no health** — not in the code and not in the type
 definitions. Those are device capabilities and live in the Flutter and React
@@ -203,7 +205,7 @@ invented a boolean to cope with having lost it.
 | prefix | kind | where it may go |
 |---|---|---|
 | `tc_sk_live_…`, `tc_sk_test_…` | **secret** | your server, and nowhere else |
-| `tc_pk_live_…`, `tc_pk_test_…` | publishable | safe in a browser bundle |
+| `tc_pk_live_…`, `tc_pk_test_…` | publishable | safe to ship inside a mobile app |
 
 **A secret key in a browser throws before anything is sent.**
 
@@ -251,7 +253,7 @@ await TrackCore.instance.diary.day({ date: "2026-11-12", timezone: "Europe/Londo
 TrackCore.instance.signOut();
 ```
 
-`new TrackCore(options)` builds a client you hold yourself, with the same namespaces. In a browser with a publishable key, `initialize` mints a session for the user and renews it when it expires, as the device SDKs do.
+`new TrackCore(options)` builds a client you hold yourself, with the same namespaces. With a publishable key, `initialize` mints a session for the user and renews it when it expires, as the device SDKs do.
 
 ## Identifying your end users
 

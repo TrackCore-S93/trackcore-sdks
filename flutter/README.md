@@ -663,7 +663,8 @@ on a Dart server.
 ### Bring your own HTTP client
 
 The default transport is `dart:io`'s `HttpClient` on native and the browser's
-`fetch` on web, both part of the Dart SDK. For a corporate proxy, a certificate
+`fetch` on web, both part of the Dart SDK. A Flutter web build cannot reach the
+API today: it sends no CORS headers, so a browser blocks the call. For a corporate proxy, a certificate
 pin, a logging interceptor, or because you already have a configured `dio`:
 
 ```dart

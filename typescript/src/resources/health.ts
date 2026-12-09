@@ -22,7 +22,7 @@ import { decimalOrNull } from "./profile.js";
  *
  * # A manual entry is a batch of one
  *
- * `log({ records: [{ type: "water", value: 250 }] })` with the default
+ * `log({ records: [{ type: "water", value: 250 }], timezone: "Europe/London" })` with the default
  * `platform: "app"` and, with no `startAt`, the moment it was sent. The unit defaults to the type's canonical one (`ml`,
  * `kg`, `count`, `bpm`), and another unit is refused rather than converted.
  */
@@ -48,7 +48,7 @@ export interface LogHealthParams {
   readonly records: readonly HealthRecordInput[];
   /** `app` (the default), `healthkit` or `health_connect`. */
   readonly platform?: HealthPlatform | undefined;
-  /** IANA zone for records that carry none. */
+  /** IANA zone for records that carry none. Required unless every record has its own: without one the server answers `400 timezone_required`. */
   readonly timezone?: string | undefined;
   /** Batch replay protection: the same key returns the original counts. */
   readonly idempotencyKey?: string | undefined;

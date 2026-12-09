@@ -155,7 +155,7 @@
       "domain",
       "reason"
     ],
-    "message_template": "An IANA `timezone` is required on every diary write."
+    "message_template": "An IANA `timezone` is required, such as Europe/London."
   },
   {
     "code": "too_many_ids",

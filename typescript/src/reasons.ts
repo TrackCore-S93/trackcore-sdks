@@ -41,9 +41,11 @@ export type TrackCoreErrorReason =
   | "quantity_too_large"
   | "quantity_too_precise"
   | "scale_quantity_invalid"
+  | "scale_quantity_too_large"
   | "already_exists"
   | "audio_rejected"
   | "audio_required"
+  | "audio_too_large"
   | "body_not_json"
   | "body_required"
   | "capability_unknown"
@@ -52,15 +54,18 @@ export type TrackCoreErrorReason =
   | "custom_food_edit_empty"
   | "date_invalid"
   | "date_required"
+  | "diary_day_full"
   | "edit_empty"
   | "entry_ids_duplicate"
   | "external_id_invalid"
   | "external_id_mismatch"
+  | "field_repeated"
   | "food_id_required"
   | "food_image_url_invalid"
   | "goal_calories_invalid"
   | "goal_counter_invalid"
   | "goal_empty"
+  | "goal_energy_stated_twice"
   | "goal_target_invalid"
   | "goal_targets_unreadable"
   | "health_type_unknown"
@@ -75,17 +80,22 @@ export type TrackCoreErrorReason =
   | "meal_edit_empty"
   | "meal_minute_taken"
   | "meal_name_too_long"
+  | "meal_on_another_day"
   | "meal_retime_incomplete"
   | "modified_serving_conflict"
   | "modified_serving_invalid"
   | "name_required"
   | "name_too_long"
   | "nutrient_not_live"
+  | "nutrition_not_plausible"
+  | "own_food_limit_reached"
+  | "owner_already_exists"
   | "parameter_invalid"
   | "parameter_required"
   | "partial_serving_list_refused"
   | "range_end_before_start"
   | "range_too_long"
+  | "recipe_energy_too_large"
   | "recipe_not_editable"
   | "records_empty"
   | "region_invalid"
@@ -94,6 +104,7 @@ export type TrackCoreErrorReason =
   | "serving_nutrition_unreadable"
   | "servings_count_out_of_range"
   | "session_ttl_too_long"
+  | "text_not_accepted"
   | "text_required"
   | "timestamp_invalid"
   | "timezone_not_iana"
@@ -137,7 +148,7 @@ export interface ErrorReasonSpec {
 export const ERROR_REASONS: Readonly<Record<TrackCoreErrorReason, ErrorReasonSpec>> = Object.freeze({
   image_fetch_failed: Object.freeze({ code: "image_fetch_failed", status: 400, domain: "image", messageTemplate: "The image at image_url could not be downloaded." }),
   image_fetch_status: Object.freeze({ code: "image_fetch_failed", status: 400, domain: "image", messageTemplate: "image_url answered with a status other than 200." }),
-  image_url_not_fetchable: Object.freeze({ code: "image_fetch_failed", status: 400, domain: "image", messageTemplate: "image_url must be an http or https URL that carries no credentials." }),
+  image_url_not_fetchable: Object.freeze({ code: "image_fetch_failed", status: 400, domain: "image", messageTemplate: "image_url must be an http or https URL at a public address, carrying no credentials." }),
   base_quantity_not_positive: Object.freeze({ code: "invalid_quantity", status: 400, domain: "foods", messageTemplate: "A serving's base_quantity must be a positive number." }),
   nutrition_not_representable: Object.freeze({ code: "invalid_quantity", status: 400, domain: "foods", messageTemplate: "The scaled nutrition is not representable at that quantity." }),
   quantity_not_a_number: Object.freeze({ code: "invalid_quantity", status: 400, domain: "diary", messageTemplate: "consumed_quantity must be a JSON number, not a string." }),
@@ -145,9 +156,11 @@ export const ERROR_REASONS: Readonly<Record<TrackCoreErrorReason, ErrorReasonSpe
   quantity_too_large: Object.freeze({ code: "invalid_quantity", status: 400, domain: "diary", messageTemplate: "consumed_quantity is too large to store." }),
   quantity_too_precise: Object.freeze({ code: "invalid_quantity", status: 400, domain: "diary", messageTemplate: "consumed_quantity may have at most four decimal places; it is refused rather than rounded." }),
   scale_quantity_invalid: Object.freeze({ code: "invalid_quantity", status: 400, domain: "foods", messageTemplate: "quantity must be a positive JSON number." }),
+  scale_quantity_too_large: Object.freeze({ code: "invalid_quantity", status: 400, domain: "foods", messageTemplate: "quantity may be at most 10000, the most of one serving a diary entry can hold." }),
   already_exists: Object.freeze({ code: "invalid_request", status: 400, domain: "console", messageTemplate: "{parameter} already exists." }),
   audio_rejected: Object.freeze({ code: "invalid_request", status: 400, domain: "nlp", messageTemplate: "The recording could not be transcribed; send WAV, MP3, M4A, OGG or FLAC." }),
   audio_required: Object.freeze({ code: "invalid_request", status: 400, domain: "nlp", messageTemplate: "A recording is required, in the multipart field `audio`." }),
+  audio_too_large: Object.freeze({ code: "invalid_request", status: 400, domain: "nlp", messageTemplate: "The recording is larger than 10 MiB, the most one request may carry." }),
   body_not_json: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "The body is not readable JSON." }),
   body_required: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "A JSON body is required." }),
   capability_unknown: Object.freeze({ code: "invalid_request", status: 400, domain: "console", messageTemplate: "capabilities names a code that is unknown or not yet available." }),
@@ -156,15 +169,18 @@ export const ERROR_REASONS: Readonly<Record<TrackCoreErrorReason, ErrorReasonSpe
   custom_food_edit_empty: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "The request changes nothing: send a name, a brand, an image_url, servings or a default_serving_id." }),
   date_invalid: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "{parameter} must be a calendar date as YYYY-MM-DD." }),
   date_required: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "{parameter} is required, as YYYY-MM-DD." }),
+  diary_day_full: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "A day may hold at most {limit} entries. Remove some before adding more." }),
   edit_empty: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "The edit changes nothing: send consumed_quantity, selected_serving_id, modified_serving or cooking_method." }),
   entry_ids_duplicate: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "entry_ids names the same entry twice." }),
   external_id_invalid: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "external_id must be 1 to 255 printable characters with no surrounding whitespace." }),
   external_id_mismatch: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "The body's external_id does not match the X-External-Id header; the header is authoritative." }),
+  field_repeated: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "{parameter} appears more than once in the body." }),
   food_id_required: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "food_id is required." }),
   food_image_url_invalid: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "image_url must be an https link of at most {limit} characters." }),
   goal_calories_invalid: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "calories must be a JSON number of kcal, zero or more, or null to clear it." }),
   goal_counter_invalid: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "{parameter} must be a whole number between 0 and {limit}, or null to clear it." }),
   goal_empty: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "Send at least one of calories, targets, water_ml or steps." }),
+  goal_energy_stated_twice: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "calories and targets.energy state different amounts. Send one of them, or the same amount in both." }),
   goal_target_invalid: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "{parameter} is not a valid target." }),
   goal_targets_unreadable: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "targets is not a readable nutrition document." }),
   health_type_unknown: Object.freeze({ code: "invalid_request", status: 400, domain: "health", messageTemplate: "types names a type the catalogue does not have; accepted: {accepted}." }),
@@ -179,17 +195,22 @@ export const ERROR_REASONS: Readonly<Record<TrackCoreErrorReason, ErrorReasonSpe
   meal_edit_empty: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "The request changes nothing: send a name, a time or flags." }),
   meal_minute_taken: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "Another meal already occupies that minute on that day." }),
   meal_name_too_long: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "meal_name may be at most {limit} characters." }),
+  meal_on_another_day: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "local_date is not the day of the meal named by meal_id. Leave local_date out to use the meal's day." }),
   meal_retime_incomplete: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "Re-timing a meal needs eaten_at, local_date and timezone together." }),
   modified_serving_conflict: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "modified_serving and selected_serving_id name different servings." }),
   modified_serving_invalid: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "modified_serving must name a serving in the snapshot by serving_id, or be null to clear the edit." }),
   name_required: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "name is required." }),
   name_too_long: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "name may be at most {limit} characters." }),
   nutrient_not_live: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "A serving's nutrition names a nutrient the catalogue does not carry." }),
+  nutrition_not_plausible: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "{parameter} is larger than the amount it is part of: a part of a nutrient above the whole, or a nutrient heavier than the serving." }),
+  own_food_limit_reached: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "An end user may keep at most {limit} custom foods and recipes. Delete some before adding more." }),
+  owner_already_exists: Object.freeze({ code: "invalid_request", status: 400, domain: "console", messageTemplate: "The customer already has an owner. Invite this person as admin or member." }),
   parameter_invalid: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "{parameter} is not valid." }),
   parameter_required: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "{parameter} is required." }),
   partial_serving_list_refused: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "include_servings=false is refused: every food read carries every serving." }),
   range_end_before_start: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "`to` is before `from`." }),
   range_too_long: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "The range may span at most {limit} days." }),
+  recipe_energy_too_large: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "One serving of the recipe would hold more than {limit} kcal. Raise recipe_servings or lower the ingredient quantities." }),
   recipe_not_editable: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "A recipe's name and brand can be changed and nothing else: its servings are computed from its ingredients, and it carries no photo." }),
   records_empty: Object.freeze({ code: "invalid_request", status: 400, domain: "health", messageTemplate: "records must hold at least one record." }),
   region_invalid: Object.freeze({ code: "invalid_request", status: 400, domain: "image", messageTemplate: "region must be two letters." }),
@@ -198,6 +219,7 @@ export const ERROR_REASONS: Readonly<Record<TrackCoreErrorReason, ErrorReasonSpe
   serving_nutrition_unreadable: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "A serving's nutrition is not a readable nutrition document." }),
   servings_count_out_of_range: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "Between 1 and {limit} servings are required." }),
   session_ttl_too_long: Object.freeze({ code: "invalid_request", status: 400, domain: "auth", messageTemplate: "ttl_seconds may be at most {limit}." }),
+  text_not_accepted: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "{parameter} contains a character that is not accepted, such as a NUL or another control character." }),
   text_required: Object.freeze({ code: "invalid_request", status: 400, domain: "nlp", messageTemplate: "text is required, as a JSON string." }),
   timestamp_invalid: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "{parameter} must be an RFC 3339 timestamp." }),
   timezone_not_iana: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "timezone must be an IANA zone name, such as Europe/London." }),

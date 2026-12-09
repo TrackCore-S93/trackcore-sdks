@@ -1,7 +1,7 @@
 {
   "name": "@trackcore/sdk",
   "version": "0.13.1",
-  "description": "TrackCore Web / JavaScript SDK — a thin, typed HTTP client for the TrackCore nutrition API. Server capabilities only (D-015).",
+  "description": "TrackCore JavaScript SDK for your backend — a thin, typed HTTP client for the TrackCore nutrition API. Server capabilities only (D-015).",
   "license": "UNLICENSED",
   "private": true,
   "type": "module",
