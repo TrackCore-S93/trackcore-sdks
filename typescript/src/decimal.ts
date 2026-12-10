@@ -74,16 +74,34 @@ const rawJSON: ((text: string) => unknown) | undefined =
     ? ((JSON as unknown as { rawJSON: (text: string) => unknown }).rawJSON)
     : undefined;
 
+/**
+ * The two derived forms of a Decimal, computed on first use, so the double is
+ * never produced unless somebody asks.
+ *
+ * They are kept beside the instance, never on it. A Decimal freezes itself in
+ * its constructor, and a frozen object takes no late write. A `#private` field
+ * is exempt from that only while it stays a real private field: React
+ * Native's compiler lowers `#x` to an ordinary property, and writing one after
+ * the freeze throws. A WeakMap is the same on every engine and every compiler.
+ */
+const NUMBERS = new WeakMap<Decimal, number>();
+const NORMALISED = new WeakMap<Decimal, Normalised>();
+
+function normalisedOf(decimal: Decimal): Normalised {
+  let form = NORMALISED.get(decimal);
+  if (form === undefined) {
+    form = normalise(decimal.source);
+    NORMALISED.set(decimal, form);
+  }
+  return form;
+}
+
 export class Decimal {
   /**
    * The lexeme exactly as it arrived on the wire. `"138.000"` stays
    * `"138.000"`; nothing is trimmed, padded or re-rendered.
    */
   readonly source: string;
-
-  /** Lazily computed, so the double is never produced unless somebody asks. */
-  #number: number | undefined;
-  #normalised: Normalised | undefined;
 
   constructor(source: string) {
     if (!JSON_NUMBER.test(source)) {
@@ -114,8 +132,12 @@ export class Decimal {
    * something the calling code says out loud.
    */
   toNumber(): number {
-    this.#number ??= Number(this.source);
-    return this.#number;
+    let value = NUMBERS.get(this);
+    if (value === undefined) {
+      value = Number(this.source);
+      NUMBERS.set(this, value);
+    }
+    return value;
   }
 
   /**
@@ -166,13 +188,13 @@ export class Decimal {
 
   /** Whether the value is an integer *as a value*. `138.000` is an integer. */
   isInteger(): boolean {
-    const { digits, exponent } = this.#norm();
+    const { digits, exponent } = normalisedOf(this);
     return digits === "" || exponent >= digits.length;
   }
 
   /** Whether the value is exactly zero. `0`, `0.000` and `-0.0` all qualify. */
   isZero(): boolean {
-    return this.#norm().sign === 0;
+    return normalisedOf(this).sign === 0;
   }
 
   /**
@@ -202,8 +224,8 @@ export class Decimal {
    * `toNumber()` would tell you are the same number.
    */
   compare(other: Decimal): -1 | 0 | 1 {
-    const a = this.#norm();
-    const b = other.#norm();
+    const a = normalisedOf(this);
+    const b = normalisedOf(other);
     if (a.sign !== b.sign) return a.sign < b.sign ? -1 : 1;
     if (a.sign === 0) return 0;
     const magnitude = compareMagnitude(a, b);
@@ -223,11 +245,6 @@ export class Decimal {
   /** `util.inspect` / console output shows the exact value, not the double. */
   [Symbol.for("nodejs.util.inspect.custom")](): string {
     return `Decimal(${this.source})`;
-  }
-
-  #norm(): Normalised {
-    this.#normalised ??= normalise(this.source);
-    return this.#normalised;
   }
 }
 

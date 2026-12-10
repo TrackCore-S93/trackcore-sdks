@@ -134,8 +134,11 @@ export 'src/models/health.dart'
         HealthRecord,
         HealthRecords,
         HealthRejection,
+        HealthSleep,
+        HealthSleepStage,
         HealthSource,
-        HealthUploadResult;
+        HealthUploadResult,
+        HealthWorkout;
 export 'src/models/nutrition.dart' show NutrientValue, NutritionDocument;
 export 'src/models/plan.dart' show MacroSplit, NutritionPlan;
 export 'src/models/profile.dart' show Profile, ProfileOnboarding;

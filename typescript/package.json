@@ -1,6 +1,6 @@
 {
   "name": "@trackcore/sdk",
-  "version": "0.13.2",
+  "version": "0.14.0",
   "description": "TrackCore JavaScript SDK for your backend — a thin, typed HTTP client for the TrackCore nutrition API. Server capabilities only (D-015).",
   "license": "UNLICENSED",
   "private": true,
@@ -39,8 +39,10 @@
     "example": "node examples/quickstart.mjs",
     "codegen:codes": "node scripts/generate-codes.mjs"
   },
-  "dependencies": {},
   "devDependencies": {
+    "@babel/core": "^7.29.17",
+    "@babel/runtime": "^8.1.5",
+    "@react-native/babel-preset": "^0.89.0",
     "@types/node": "^22.18.12",
     "tsup": "^9.0.0",
     "typescript": "^5.9.3",

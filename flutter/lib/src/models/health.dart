@@ -111,6 +111,93 @@ final class HealthSource {
       };
 }
 
+/// What a workout record carries beside its window.
+final class HealthWorkout {
+  /// Creates a workout's detail.
+  const HealthWorkout({this.activity = 'other', this.energyKcal, this.distanceM});
+
+  /// Reads a record's `workout`.
+  factory HealthWorkout.fromJson(Map<String, Object?> json) => HealthWorkout(
+        activity: json['activity'] as String? ?? 'other',
+        energyKcal: json['energy_kcal'] as TcDecimal?,
+        distanceM: json['distance_m'] as TcDecimal?,
+      );
+
+  /// What was done, as a lowercase slug: `running`, `cycling`,
+  /// `strength_training`. The list is open. `other` when the source named
+  /// none.
+  final String activity;
+
+  /// Active energy burned, in kilocalories, or null when the source gave none.
+  final TcDecimal? energyKcal;
+
+  /// Distance covered, in metres, or null when the source gave none.
+  final TcDecimal? distanceM;
+
+  /// The wire form.
+  Map<String, Object?> toJson() => <String, Object?>{
+        'activity': activity,
+        if (energyKcal != null) 'energy_kcal': energyKcal,
+        if (distanceM != null) 'distance_m': distanceM,
+      };
+}
+
+/// One stretch of a sleep in one stage.
+final class HealthSleepStage {
+  /// Creates a stage.
+  const HealthSleepStage({
+    required this.stage,
+    required this.startAt,
+    required this.endAt,
+  });
+
+  /// Reads one element of a sleep's `stages`.
+  factory HealthSleepStage.fromJson(Map<String, Object?> json) => HealthSleepStage(
+        stage: json['stage'] as String? ?? 'unknown',
+        startAt: json['start_at'] as String? ?? '',
+        endAt: json['end_at'] as String? ?? '',
+      );
+
+  /// `in_bed`, `awake`, `asleep`, `light`, `deep`, `rem`, `out_of_bed` or
+  /// `unknown`. `asleep` is sleep whose depth the source did not measure.
+  final String stage;
+
+  /// RFC 3339.
+  final String startAt;
+
+  /// RFC 3339, after [startAt].
+  final String endAt;
+
+  /// The wire form.
+  Map<String, Object?> toJson() => <String, Object?>{
+        'stage': stage,
+        'start_at': startAt,
+        'end_at': endAt,
+      };
+}
+
+/// What a sleep record carries beside its window.
+final class HealthSleep {
+  /// Creates a sleep's detail.
+  const HealthSleep({this.stages = const <HealthSleepStage>[]});
+
+  /// Reads a record's `sleep`.
+  factory HealthSleep.fromJson(Map<String, Object?> json) => HealthSleep(
+        stages: ((json['stages'] as List<Object?>?) ?? const <Object?>[])
+            .whereType<Map<String, Object?>>()
+            .map(HealthSleepStage.fromJson)
+            .toList(growable: false),
+      );
+
+  /// The night in stretches, in time order when read.
+  final List<HealthSleepStage> stages;
+
+  /// The wire form.
+  Map<String, Object?> toJson() => <String, Object?>{
+        'stages': stages.map((s) => s.toJson()).toList(growable: false),
+      };
+}
+
 /// One record of a batch that was not stored, by its index in the batch.
 final class HealthRejection {
   /// Creates a rejection.
@@ -211,6 +298,8 @@ final class HealthRecord {
     required this.isUserEntered,
     this.endAt,
     this.recordedAt,
+    this.workout,
+    this.sleep,
   });
 
   /// Reads one element of `records[]`.
@@ -228,9 +317,17 @@ final class HealthRecord {
         ),
         isUserEntered: json['is_user_entered'] == true,
         recordedAt: json['recorded_at'] as String?,
+        workout: switch (json['workout']) {
+          final Map<String, Object?> workout => HealthWorkout.fromJson(workout),
+          _ => null,
+        },
+        sleep: switch (json['sleep']) {
+          final Map<String, Object?> sleep => HealthSleep.fromJson(sleep),
+          _ => null,
+        },
       );
 
-  /// The type code: `water`, `body_mass`, `steps`, …
+  /// The type code: `water`, `body_mass`, `steps`, `workout`, `sleep`, …
   final String type;
 
   /// The dedupe id, the platform's or derived.
@@ -248,10 +345,11 @@ final class HealthRecord {
   /// The zone that decided [localDate].
   final String timezone;
 
-  /// The value, exactly as recorded.
+  /// The value, exactly as recorded. For a workout it is the minutes it
+  /// lasted, and for a sleep the minutes asleep; the server works both out.
   final TcDecimal value;
 
-  /// The type's canonical unit.
+  /// The type's canonical unit; `min` for a workout or a sleep.
   final String unit;
 
   /// Where it came from.
@@ -262,6 +360,12 @@ final class HealthRecord {
 
   /// When the platform recorded it, when known.
   final String? recordedAt;
+
+  /// A workout's detail; null on every other record.
+  final HealthWorkout? workout;
+
+  /// A sleep's detail; null on every other record.
+  final HealthSleep? sleep;
 }
 
 /// A page of records.

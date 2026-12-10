@@ -232,6 +232,94 @@ void main() {
       expect(page.records.single.source.platform, 'app');
     });
 
+    test('a workout and a sleep are sent with their detail and no value', () async {
+      final (c, adapter) = device([FakeReply.json(200, _upload)]);
+      await c.healthData.log(
+        [
+          HealthRecordInput.workout(
+            startAt: '2026-11-11T18:00:00Z',
+            endAt: '2026-11-11T18:45:00Z',
+            recordId: 'HK-RUN-1',
+            workout: HealthWorkout(
+              activity: 'running',
+              energyKcal: TcDecimal.parse('412.5'),
+              distanceM: TcDecimal.parse('7200'),
+            ),
+          ),
+          const HealthRecordInput.workout(startAt: '2026-11-11T07:00:00Z', endAt: '2026-11-11T07:30:00Z'),
+          const HealthRecordInput.sleep(
+            startAt: '2026-11-11T23:00:00Z',
+            endAt: '2026-11-12T07:00:00Z',
+            sleep: HealthSleep(stages: [
+              HealthSleepStage(stage: 'deep', startAt: '2026-11-12T01:00:00Z', endAt: '2026-11-12T02:30:00Z'),
+            ]),
+          ),
+        ],
+        platform: 'healthkit',
+        timezone: 'Europe/London',
+      );
+      final body = sentJson(adapter);
+      expect(body['platform'], 'healthkit');
+      final records = (body['records']! as List<Object?>).cast<Map<String, Object?>>();
+
+      expect(records[0]['type'], 'workout');
+      expect(records[0].containsKey('value'), isFalse);
+      expect(records[0].containsKey('unit'), isFalse);
+      expect(records[0]['end_at'], '2026-11-11T18:45:00Z');
+      expect(records[0]['workout'], {'activity': 'running', 'energy_kcal': 412.5, 'distance_m': 7200});
+
+      // A workout with no detail still says it is one, with no made-up numbers.
+      expect(records[1]['workout'], {'activity': 'other'});
+
+      expect(records[2]['type'], 'sleep');
+      expect(records[2].containsKey('value'), isFalse);
+      expect(records[2]['sleep'], {
+        'stages': [
+          {'stage': 'deep', 'start_at': '2026-11-12T01:00:00Z', 'end_at': '2026-11-12T02:30:00Z'},
+        ],
+      });
+    });
+
+    test('records reads a session with its detail and a value in minutes', () async {
+      final (c, _) = device([
+        FakeReply.json(200, '''
+{"external_id":"user_123","from":"2026-10-12T00:00:00Z","to":"2026-11-12T10:00:00Z","records":[
+ {"type":"sleep","record_id":"s1","start_at":"2026-11-11T23:00:00Z","end_at":"2026-11-12T07:00:00Z","local_date":"2026-11-12",
+  "timezone":"Europe/London","value":440,"unit":"min",
+  "source":{"platform":"healthkit","native_type":null,"device":"Apple Watch","source_app":"com.apple.health"},
+  "is_user_entered":false,"recorded_at":null,
+  "sleep":{"stages":[{"stage":"light","start_at":"2026-11-11T23:20:00Z","end_at":"2026-11-12T01:00:00Z"},
+                     {"stage":"deep","start_at":"2026-11-12T01:00:00Z","end_at":"2026-11-12T02:30:00Z"}]}},
+ {"type":"workout","record_id":"w1","start_at":"2026-11-11T18:00:00Z","end_at":"2026-11-11T18:45:00Z","local_date":"2026-11-11",
+  "timezone":"Europe/London","value":45,"unit":"min",
+  "source":{"platform":"healthkit","native_type":null,"device":null,"source_app":null},
+  "is_user_entered":false,"recorded_at":null,
+  "workout":{"activity":"running","energy_kcal":412.5,"distance_m":null}},
+ {"type":"water","record_id":"abc","start_at":"2026-11-11T07:00:00Z","end_at":null,"local_date":"2026-11-11",
+  "timezone":"Europe/London","value":250,"unit":"ml",
+  "source":{"platform":"app","native_type":null,"device":null,"source_app":null},"is_user_entered":true,"recorded_at":null}],
+ "environment":"live"}'''),
+      ]);
+      final page = await c.healthData.records();
+      final sleep = page.records[0];
+      expect(sleep.value.toString(), '440');
+      expect(sleep.unit, 'min');
+      expect(sleep.localDate, '2026-11-12');
+      expect(sleep.workout, isNull);
+      expect(sleep.sleep!.stages.map((s) => s.stage), ['light', 'deep']);
+      expect(sleep.sleep!.stages.last.endAt, '2026-11-12T02:30:00Z');
+
+      final run = page.records[1];
+      expect(run.sleep, isNull);
+      expect(run.workout!.activity, 'running');
+      expect(run.workout!.energyKcal.toString(), '412.5');
+      expect(run.workout!.distanceM, isNull);
+
+      // A plain value carries neither.
+      expect(page.records[2].workout, isNull);
+      expect(page.records[2].sleep, isNull);
+    });
+
     test('daily reads counters as ints', () async {
       final (c, adapter) = device([
         FakeReply.json(200, '''

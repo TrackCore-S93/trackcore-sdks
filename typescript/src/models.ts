@@ -1050,6 +1050,24 @@ export interface HealthUploadResult {
   readonly environment: "test" | "live";
 }
 
+/** What a stored workout was. */
+export interface HealthWorkout {
+  readonly activity: string;
+  readonly energy_kcal?: Decimal;
+  readonly distance_m?: Decimal;
+}
+
+export interface HealthSleepStage {
+  readonly stage: string;
+  readonly start_at: Timestamp;
+  readonly end_at: Timestamp;
+}
+
+/** A stored sleep's stages, in order. */
+export interface HealthSleep {
+  readonly stages: readonly HealthSleepStage[];
+}
+
 /** One stored value, decrypted. */
 export interface HealthRecord {
   readonly type: string;
@@ -1068,6 +1086,10 @@ export interface HealthRecord {
   };
   readonly is_user_entered: boolean;
   readonly recorded_at: Timestamp | null;
+  /** On a `workout` only. Its `value` is its length in minutes. */
+  readonly workout?: HealthWorkout;
+  /** On a `sleep` only. Its `value` is the minutes asleep. */
+  readonly sleep?: HealthSleep;
 }
 
 export interface HealthRecords {

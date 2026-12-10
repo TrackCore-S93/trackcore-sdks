@@ -183,6 +183,63 @@ describe("health values", () => {
     expect(sent[0]!.body).toBe('{"platform":"app","records":[{"type":"water","value":250}]}');
   });
 
+  it("logs a workout and a sleep as stretches with no value", async () => {
+    const { client, sent } = server(UPLOAD);
+    await client.healthData.log({
+      platform: "healthkit",
+      timezone: "Europe/London",
+      records: [
+        {
+          type: "workout",
+          startAt: "2026-11-11T18:00:00Z",
+          endAt: "2026-11-11T18:45:00Z",
+          recordId: "HK-RUN-1",
+          workout: { activity: "running", energyKcal: 412, distanceM: "7200.5" },
+        },
+        {
+          type: "sleep",
+          startAt: "2026-11-11T23:00:00Z",
+          endAt: "2026-11-12T06:40:00Z",
+          sleep: {
+            stages: [{ stage: "deep", startAt: "2026-11-12T01:00:00Z", endAt: "2026-11-12T02:30:00Z" }],
+          },
+        },
+        { type: "sleep", startAt: "2026-11-12T14:00:00Z", endAt: "2026-11-12T14:40:00Z" },
+      ],
+    });
+    expect(sent[0]!.body).toBe(
+      '{"platform":"healthkit","records":[' +
+        '{"type":"workout","start_at":"2026-11-11T18:00:00Z","end_at":"2026-11-11T18:45:00Z","record_id":"HK-RUN-1",' +
+        '"workout":{"activity":"running","energy_kcal":412,"distance_m":7200.5}},' +
+        '{"type":"sleep","start_at":"2026-11-11T23:00:00Z","end_at":"2026-11-12T06:40:00Z",' +
+        '"sleep":{"stages":[{"stage":"deep","start_at":"2026-11-12T01:00:00Z","end_at":"2026-11-12T02:30:00Z"}]}},' +
+        '{"type":"sleep","start_at":"2026-11-12T14:00:00Z","end_at":"2026-11-12T14:40:00Z"}' +
+        '],"timezone":"Europe/London"}',
+    );
+  });
+
+  it("reads a workout and a sleep back with what they were", async () => {
+    const source = '"source":{"platform":"healthkit","native_type":"workout","device":"Watch","source_app":null},"is_user_entered":false,"recorded_at":null';
+    const { client } = server(
+      '{"external_id":"user_123","from":"2026-10-12T00:00:00Z","to":"2026-11-12T10:00:00Z","records":[' +
+        '{"type":"workout","record_id":"HK-RUN-1","start_at":"2026-11-11T18:00:00Z","end_at":"2026-11-11T18:45:00Z","local_date":"2026-11-11","timezone":"Europe/London",' +
+        `"value":45,"unit":"min",${source},"workout":{"activity":"running","energy_kcal":412,"distance_m":7200.5}},` +
+        '{"type":"sleep","record_id":"s","start_at":"2026-11-11T23:00:00Z","end_at":"2026-11-12T06:40:00Z","local_date":"2026-11-12","timezone":"Europe/London",' +
+        `"value":440,"unit":"min",${source},"sleep":{"stages":[{"stage":"deep","start_at":"2026-11-12T01:00:00Z","end_at":"2026-11-12T02:30:00Z"}]}}],` +
+        '"environment":"live"}',
+    );
+    const page = await client.healthData.records({ types: ["workout", "sleep"] });
+    const [run, night] = page.records;
+    expect(run?.value).toEqual(new Decimal("45"));
+    expect(run?.unit).toBe("min");
+    expect(run?.workout?.activity).toBe("running");
+    expect(run?.workout?.energy_kcal).toEqual(new Decimal("412"));
+    expect(run?.workout?.distance_m).toEqual(new Decimal("7200.5"));
+    expect(run?.sleep).toBeUndefined();
+    expect(night?.sleep?.stages[0]?.stage).toBe("deep");
+    expect(night?.sleep?.stages[0]?.end_at).toBe("2026-11-12T02:30:00Z");
+  });
+
   it("reads records back with a Decimal value and a counted window", async () => {
     const { client, sent } = server(
       '{"external_id":"user_123","from":"2026-10-12T00:00:00Z","to":"2026-11-11T10:00:00Z","records":[' +

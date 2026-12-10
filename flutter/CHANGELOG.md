@@ -6,6 +6,24 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.13.0] - 2026-12-10
+
+### Added
+
+- Workouts and sleep on `healthData`. `HealthRecordInput.workout(...)` sends a
+  workout with its activity, energy and distance; `HealthRecordInput.sleep(...)`
+  sends a sleep with its stages. Neither takes a value: the server works out
+  the minutes. New models `HealthWorkout`, `HealthSleep` and `HealthSleepStage`.
+- `HealthRecord` carries `workout` and `sleep` when the record is one.
+- The optional package `trackcore_health` (folder `flutter_health/`) syncs
+  Apple Health and Health Connect through `TrackCore.instance.healthKit` and
+  `TrackCore.instance.healthConnect`. This package does not depend on it.
+
+### Changed
+
+- `HealthRecordInput.value` is nullable: null on a workout or a sleep. The
+  default constructor still requires it.
+
 ## [0.12.2] - 2026-12-09
 
 ### Changed

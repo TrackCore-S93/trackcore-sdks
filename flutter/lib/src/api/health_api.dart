@@ -1,5 +1,5 @@
-/// `/v1/health/records` and `/v1/health/daily` — weight, water, steps and
-/// the other health values an end user logs or syncs.
+/// `/v1/health/records` and `/v1/health/daily` — weight, water, steps,
+/// workouts, sleep and the other health values an end user logs or syncs.
 library;
 
 import 'dart:convert';
@@ -12,10 +12,10 @@ import '../models/health.dart';
 
 /// One record to log.
 final class HealthRecordInput {
-  /// Creates a record.
+  /// Creates a record of one value.
   const HealthRecordInput({
     required this.type,
-    required this.value,
+    required TcDecimal this.value,
     this.startAt,
     this.unit,
     this.endAt,
@@ -23,13 +23,52 @@ final class HealthRecordInput {
     this.recordId,
     this.source,
     this.recordedAt,
-  });
+  })  : workout = null,
+        sleep = null;
+
+  /// Creates a workout. It takes no value: the server works out the minutes
+  /// it lasted from [startAt] and [endAt], which are both required.
+  const HealthRecordInput.workout({
+    required String this.startAt,
+    required String this.endAt,
+    HealthWorkout this.workout = const HealthWorkout(),
+    this.timezone,
+    this.recordId,
+    this.source,
+    this.recordedAt,
+  })  : type = 'workout',
+        value = null,
+        unit = null,
+        sleep = null;
+
+  /// Creates a sleep. It takes no value: the server works out the minutes
+  /// asleep from the stages, or from [startAt] and [endAt] when there are
+  /// none. A sleep counts towards the day it ended on.
+  const HealthRecordInput.sleep({
+    required String this.startAt,
+    required String this.endAt,
+    HealthSleep this.sleep = const HealthSleep(),
+    this.timezone,
+    this.recordId,
+    this.source,
+    this.recordedAt,
+  })  : type = 'sleep',
+        value = null,
+        unit = null,
+        workout = null;
 
   /// A catalogue code: `water`, `body_mass`, `steps`, `heart_rate`, …
   final String type;
 
-  /// The value, exactly.
-  final TcDecimal value;
+  /// The value, exactly. Null on a workout or a sleep, whose value the server
+  /// works out.
+  final TcDecimal? value;
+
+  /// A workout's detail; null on every other record.
+  final HealthWorkout? workout;
+
+  /// A sleep's detail; null on every other record.
+  final HealthSleep? sleep;
 
   /// The type's canonical unit (`ml`, `kg`, `count`, `bpm`). Omitted means
   /// that unit; another is refused rather than converted.
@@ -58,7 +97,7 @@ final class HealthRecordInput {
   /// The wire form.
   Map<String, Object?> toJson() => <String, Object?>{
         'type': type,
-        'value': value,
+        if (value != null) 'value': value,
         if (startAt != null) 'start_at': startAt,
         if (unit != null) 'unit': unit,
         if (endAt != null) 'end_at': endAt,
@@ -66,6 +105,8 @@ final class HealthRecordInput {
         if (recordId != null) 'record_id': recordId,
         if (source != null) 'source': source!.toJson(),
         if (recordedAt != null) 'recorded_at': recordedAt,
+        if (workout != null) 'workout': workout!.toJson(),
+        if (sleep != null) 'sleep': sleep!.toJson(),
       };
 }
 

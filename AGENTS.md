@@ -12,7 +12,7 @@ file is what you need before changing something.
 | `react-native/` | `@trackcore/react-native` | TypeScript. Depends on `typescript/` through a release tarball URL |
 | `react-native-scanner/`, `react-native-capture/` | add-ons | TypeScript |
 | `flutter/` | `trackcore` | Dart |
-| `flutter_scanner/`, `flutter_label/` | add-ons | Dart |
+| `flutter_scanner/`, `flutter_label/`, `flutter_health/` | add-ons | Dart |
 
 Each folder is a complete package. There is no workspace at the root: run
 commands inside the folder you are changing.
@@ -23,7 +23,7 @@ commands inside the folder you are changing.
 # typescript, react-native, react-native-scanner, react-native-capture
 npm ci && npm run typecheck && npm test
 
-# flutter, flutter_scanner, flutter_label
+# flutter, flutter_scanner, flutter_label, flutter_health
 flutter pub get && flutter analyze && flutter test
 ```
 

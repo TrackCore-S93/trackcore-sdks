@@ -179,6 +179,9 @@ export type { ProfilePatch, ProfileReadOptions } from "./resources/profile.js";
 export type { CalculateParams, PlanReadOptions } from "./resources/nutrition.js";
 export type {
   HealthRecordInput,
+  HealthWorkoutInput,
+  HealthSleepInput,
+  HealthSleepStageInput,
   LogHealthParams,
   HealthRecordsParams,
   DeleteHealthParams,
@@ -232,6 +235,9 @@ export type {
   HealthRejection,
   HealthUploadResult,
   HealthRecord,
+  HealthWorkout,
+  HealthSleep,
+  HealthSleepStage,
   HealthRecords,
   HealthDeleteResult,
   HealthAggregation,

@@ -11,6 +11,7 @@ The client SDKs for the TrackCore API, one folder each.
 | [`flutter/`](flutter) | `trackcore` | A Flutter or Dart app |
 | [`flutter_scanner/`](flutter_scanner) | `trackcore_scanner` | Add-on: a barcode camera |
 | [`flutter_label/`](flutter_label) | `trackcore_label` | Add-on: a label photo |
+| [`flutter_health/`](flutter_health) | `trackcore_health` | Add-on: syncs Apple Health and Health Connect |
 
 Each folder is a complete package with its own readme, tests and licence.
 The API is served at `https://api.trackcore.app`; its documentation is at
@@ -26,7 +27,7 @@ releases. None of them is on the npm registry, and no package manager installs
 from a folder of a git repository.
 
 ```sh
-npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.13.2/trackcore-sdk-0.13.2.tgz
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.14.0/trackcore-sdk-0.14.0.tgz
 npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.13.2/trackcore-react-native-0.13.2.tgz
 npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-scanner-v0.1.0/trackcore-react-native-scanner-0.1.0.tgz
 npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-capture-v0.2.0/trackcore-react-native-capture-0.2.0.tgz

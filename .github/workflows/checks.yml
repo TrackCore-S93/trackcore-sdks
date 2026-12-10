@@ -59,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [flutter, flutter_label, flutter_scanner]
+        package: [flutter, flutter_health, flutter_label, flutter_scanner]
     defaults:
       run:
         working-directory: ${{ matrix.package }}
