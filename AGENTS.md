@@ -10,7 +10,7 @@ file is what you need before changing something.
 |---|---|---|
 | `typescript/` | `@trackcore/sdk` | TypeScript. The base every npm package builds on |
 | `react-native/` | `@trackcore/react-native` | TypeScript. Depends on `typescript/` through a release tarball URL |
-| `react-native-scanner/`, `react-native-capture/` | add-ons | TypeScript |
+| `react-native-scanner/`, `react-native-capture/`, `react-native-health/` | add-ons | TypeScript. `react-native-health/` tests against `react-native/` through a release tarball URL |
 | `flutter/` | `trackcore` | Dart |
 | `flutter_scanner/`, `flutter_label/`, `flutter_health/` | add-ons | Dart |
 
@@ -20,7 +20,7 @@ commands inside the folder you are changing.
 ## Commands
 
 ```sh
-# typescript, react-native, react-native-scanner, react-native-capture
+# typescript, react-native, react-native-scanner, react-native-capture, react-native-health
 npm ci && npm run typecheck && npm test
 
 # flutter, flutter_scanner, flutter_label, flutter_health
@@ -34,7 +34,7 @@ also fails if the three copies of `identity-contract.json` differ.
 
 A release is a tag, `<folder>-v<version>`, pushed after the version bump is
 on `main`. The `release` workflow builds the tarball and publishes a GitHub
-release. It covers the four npm packages; Flutter packages need no release.
+release. It covers the five npm packages; Flutter packages need no release.
 
 1. Bump the version everywhere the package states it. For `typescript/` and
    `react-native/` that is `package.json` **and** the `VERSION` constant in

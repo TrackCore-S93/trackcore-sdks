@@ -1,0 +1,50 @@
+{
+  "name": "@trackcore/react-native-health",
+  "version": "0.1.0",
+  "description": "TrackCore health sync for React Native. Optional. Reads Apple Health and Health Connect and sends steps, heart rate, workouts, sleep and more to TrackCore. The core device SDK does not depend on it.",
+  "license": "UNLICENSED",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TrackCore-S93/trackcore-sdks.git",
+    "directory": "react-native-health"
+  },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "jest",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@kingstinct/react-native-healthkit": ">=16.0.0",
+    "@trackcore/react-native": ">=0.14.0",
+    "react-native": ">=0.79.0",
+    "react-native-health-connect": ">=5.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@kingstinct/react-native-healthkit": {
+      "optional": true
+    },
+    "react-native-health-connect": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@kingstinct/react-native-healthkit": "^16.2.0",
+    "@trackcore/react-native": "https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.14.0/trackcore-react-native-0.14.0.tgz",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^22.18.12",
+    "@types/react": "^19.1.0",
+    "jest": "^30.0.0",
+    "react": "^19.1.0",
+    "react-native": "^0.81.0",
+    "react-native-health-connect": "^5.2.0",
+    "react-native-nitro-modules": "^0.37.2",
+    "ts-jest": "^29.4.0",
+    "typescript": "^5.9.3"
+  }
+}

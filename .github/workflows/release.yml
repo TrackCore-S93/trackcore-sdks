@@ -19,6 +19,7 @@ on:
       - "react-native-v*"
       - "react-native-scanner-v*"
       - "react-native-capture-v*"
+      - "react-native-health-v*"
 
 permissions:
   contents: write

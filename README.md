@@ -8,6 +8,7 @@ The client SDKs for the TrackCore API, one folder each.
 | [`react-native/`](react-native) | `@trackcore/react-native` | A React Native or Expo app |
 | [`react-native-scanner/`](react-native-scanner) | `@trackcore/react-native-scanner` | Add-on: a barcode camera |
 | [`react-native-capture/`](react-native-capture) | `@trackcore/react-native-capture` | Add-on: label, meal and fridge photos from the camera or gallery |
+| [`react-native-health/`](react-native-health) | `@trackcore/react-native-health` | Add-on: syncs Apple Health and Health Connect |
 | [`flutter/`](flutter) | `trackcore` | A Flutter or Dart app |
 | [`flutter_scanner/`](flutter_scanner) | `trackcore_scanner` | Add-on: a barcode camera |
 | [`flutter_label/`](flutter_label) | `trackcore_label` | Add-on: a label photo |
@@ -31,6 +32,7 @@ npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/ty
 npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.14.0/trackcore-react-native-0.14.0.tgz
 npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-scanner-v0.1.0/trackcore-react-native-scanner-0.1.0.tgz
 npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-capture-v0.2.0/trackcore-react-native-capture-0.2.0.tgz
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-health-v0.1.0/trackcore-react-native-health-0.1.0.tgz
 ```
 
 The Flutter packages are installed from git, with the folder as the `path`:
@@ -55,7 +57,7 @@ git tag typescript-v0.14.0 && git push origin typescript-v0.14.0
 
 The `release` workflow checks that the tag matches the folder's
 `package.json`, runs its tests, packs it and attaches the tarball to a GitHub
-release. It covers the four npm packages. The Flutter packages need no release
+release. It covers the five npm packages. The Flutter packages need no release
 step: a consumer pins a commit or a tag with `ref:`.
 
 `react-native` depends on `typescript` through the URL of a release tarball in
