@@ -28,7 +28,7 @@ export interface SearchSpeechOptions {
    * "remove the chicken breast") and the result is the whole meal as it now
    * stands, not just what was added.
    *
-   * At most 1000 characters; a longer one is refused with a `RequestError`
+   * At most 4000 characters; a longer one is refused with a `RequestError`
    * whose reason is `context_too_long`. Nothing is stored between calls, so send it every
    * time. Omit it, or pass a blank string, for a first sentence.
    */

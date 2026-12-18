@@ -44,7 +44,7 @@ final class TrackCoreNlpApi {
   ///
   /// [context] is the meal so far, for a follow-up: the previous result's
   /// `text`. [text] is then applied to it and the whole meal is returned. At
-  /// most 1000 characters; a longer one is refused by the server with reason
+  /// most 4000 characters; a longer one is refused by the server with reason
   /// `context_too_long`. Null or blank is a first sentence.
   ///
   /// [locale] is the user's language and country, for example `en-GB`. Food

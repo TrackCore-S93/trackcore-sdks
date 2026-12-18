@@ -377,9 +377,9 @@ potato chips and a pint is 473 ml. Without it the sentence is read as written.
 A value that is not a language with an optional country (`en`, `en-GB`) is a
 `TrackCoreApiException` naming `locale`.
 
-- `context` may be at most 1000 characters. A longer one is a
+- `context` may be at most 4000 characters. A longer one is a
   `TrackCoreApiException` with reason `context_too_long`; start a new meal.
-- The new sentence is 2 to 200 characters, as it is for a first one.
+- The new sentence is 2 to 1000 characters, as it is for a first one.
 - A silent recording passed with a `context` returns the meal unchanged, with
   an empty `transcript`.
 - `cookingMethod` applies to every item in the returned meal.
