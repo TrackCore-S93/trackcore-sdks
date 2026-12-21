@@ -28,7 +28,7 @@ releases. None of them is on the npm registry, and no package manager installs
 from a folder of a git repository.
 
 ```sh
-npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.14.0/trackcore-sdk-0.14.0.tgz
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.15.0/trackcore-sdk-0.15.0.tgz
 npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.14.0/trackcore-react-native-0.14.0.tgz
 npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-scanner-v0.1.0/trackcore-react-native-scanner-0.1.0.tgz
 npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-capture-v0.2.0/trackcore-react-native-capture-0.2.0.tgz
@@ -52,7 +52,7 @@ Each folder's readme has the full instructions, including Bun, pnpm and yarn.
 A release is a tag named after the folder and the version, pushed to `main`:
 
 ```sh
-git tag typescript-v0.14.0 && git push origin typescript-v0.14.0
+git tag typescript-v0.15.0 && git push origin typescript-v0.15.0
 ```
 
 The `release` workflow checks that the tag matches the folder's
