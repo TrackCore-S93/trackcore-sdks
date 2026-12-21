@@ -151,6 +151,35 @@ describe("the client's shape", () => {
     expect(typeof client.health).toBe("function");
   });
 
+  it("sends the user's note about a photo beside it", async () => {
+    const notes: (string | null)[] = [];
+    const fetchImpl = (async (_input: unknown, init: { body: FormData }) => {
+      const note = init.body.get("description");
+      notes.push(typeof note === "string" ? note : null);
+      return {
+        status: 200,
+        headers: new Headers({ "Content-Type": "application/json", "X-Request-Id": "req_note" }),
+        text: async () => '{"status":"ok","result_kind":"food","items":[]}',
+      };
+    }) as unknown as rn.FetchLike;
+    const client = rn.createTrackCoreClient({ apiKey, baseUrl: "http://127.0.0.1:1", fetch: fetchImpl });
+    const photo: rn.LabelImage = { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), contentType: "image/jpeg" };
+
+    await client.image.food(photo, { description: " turkey burger, about 150 g of fries " });
+    await client.image.fridge(photo, { description: "top shelf is all dairy" });
+    await client.image.food(photo);
+    await client.image.foodPhotos([photo, photo], { description: "one meal, two angles" });
+
+    expect(notes).toEqual([
+      "turkey burger, about 150 g of fries",
+      "top shelf is all dairy",
+      null,
+      "one meal, two angles",
+      "one meal, two angles",
+    ]);
+    expect(rn.MAX_DESCRIPTION_CHARS).toBe(500);
+  });
+
   it("scans several photos as one meal, each as its own request", async () => {
     const seen: string[] = [];
     const fetchImpl = (async (input: unknown, init: { body: FormData }) => {

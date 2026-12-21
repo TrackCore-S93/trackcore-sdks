@@ -29,7 +29,7 @@ from a folder of a git repository.
 
 ```sh
 npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.15.0/trackcore-sdk-0.15.0.tgz
-npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.14.0/trackcore-react-native-0.14.0.tgz
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.15.0/trackcore-react-native-0.15.0.tgz
 npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-scanner-v0.1.0/trackcore-react-native-scanner-0.1.0.tgz
 npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-capture-v0.2.0/trackcore-react-native-capture-0.2.0.tgz
 npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-health-v0.1.0/trackcore-react-native-health-0.1.0.tgz
