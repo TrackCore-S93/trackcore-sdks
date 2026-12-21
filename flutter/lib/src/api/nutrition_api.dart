@@ -25,6 +25,16 @@ import '../models/plan.dart';
 /// weight change and the days to a goal weight follow from the delta. The
 /// server works all of it out, so the app never does arithmetic on a target.
 ///
+/// ## An app's own formulas
+///
+/// Those are TrackCore's formulas. The creator of an app can write their own
+/// BMR and macro formulas in the TrackCore dashboard, and then the server
+/// uses theirs for every call made with that app's keys, with nothing to
+/// change in the app. `formulaVersion` and `planVersion` say which were used:
+/// `mifflin_st_jeor_v1` and `plan_v1`, or `custom_bmr_r<n>` and
+/// `custom_plan_r<n>`. The goal's delta, the minimum energy and the activity
+/// multiplier are the same either way.
+///
 /// [plan] does this for the signed-in end user from their stored profile.
 /// [calculate] does it from numbers you pass.
 ///

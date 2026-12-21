@@ -7,9 +7,15 @@ import { decimalOrNull } from "./profile.js";
  * `POST /v1/nutrition/calculate` — BMR, TDEE and, with a goal, the daily
  * targets.
  *
- * A pure calculation over the numbers sent: Mifflin-St Jeor with both sex
- * constants, times the standard activity multiplier. It names no end user and
- * needs no `setUser`.
+ * A pure calculation over the numbers sent: BMR, times the standard activity
+ * multiplier. It names no end user and needs no `setUser`.
+ *
+ * BMR and the macros come from TrackCore's formulas (Mifflin-St Jeor with
+ * both sex constants; 30 %, 47 % and 23 % of the energy), unless the app's
+ * creator wrote their own in the TrackCore dashboard. Then theirs are used,
+ * with nothing to change in the app. `formula_version` and `plan_version`
+ * say which: `mifflin_st_jeor_v1` and `plan_v1`, or `custom_bmr_r<n>` and
+ * `custom_plan_r<n>`.
  *
  * With `goal` the result carries the whole plan: `energy`, the three macros,
  * `daily_energy_delta`, `weekly_weight_change_kg` and, with `goalWeightKg`,

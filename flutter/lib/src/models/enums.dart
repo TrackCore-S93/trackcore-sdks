@@ -216,10 +216,11 @@ enum ProvenanceSource implements WireEnum {
 
 /// Why the energy cross-check came out as it did (DM-N5).
 enum ReconciliationReason implements WireEnum {
-  /// The provider's energy and the Atwater figure were compared.
+  /// The provider's energy and the figure worked out from the macros were
+  /// compared.
   compared('compared'),
 
-  /// Too few macronutrients to compute an Atwater figure.
+  /// Too few macronutrients to work a figure out.
   insufficientMacros('insufficient_macros'),
 
   /// The provider gave no energy, so TrackCore computed one.
@@ -270,14 +271,16 @@ enum ReconciliationBasis implements WireEnum {
 
 /// Which energy figure TrackCore published.
 ///
-/// **The provider's value always wins** (P-016). The Atwater figure is returned
-/// beside it, never instead of it, so a tolerance change can alter how often a
-/// food is *flagged* and can never alter a number an end user sees.
+/// **The provider's value always wins** (P-016). The figure worked out from
+/// the macros is returned beside it, never instead of it, so a tolerance
+/// change can alter how often a food is *flagged* and can never alter an
+/// energy the provider gave.
 enum EnergySource implements WireEnum {
   /// The provider's own figure.
   provider('provider'),
 
-  /// TrackCore's Atwater computation, where the provider gave none.
+  /// Worked out from the macros, where the provider gave none: with the
+  /// Atwater factors, or with the app's own energy formula.
   computed('computed'),
 
   /// A value this build of the SDK does not know.

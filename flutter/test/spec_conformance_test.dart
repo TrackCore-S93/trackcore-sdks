@@ -29,6 +29,7 @@ import 'support/fixtures.dart';
 /// on every platform this SDK targets, and a list somebody has to edit is
 /// exactly the signal we want when a field is added.
 const Map<String, Set<String>> modelKeys = {
+  'HealthScore': {'score', 'version', 'positives', 'negatives', 'complete'},
   'Food': {
     'food_id', 'food_type', 'name', 'brand', 'image_url', 'servings',
     'default_serving_id', 'measurements', 'package_quantity', 'package_unit',

@@ -244,4 +244,5 @@ export type {
   HealthDailyValue,
   HealthDailyDay,
   HealthDaily,
+  HealthScore,
 } from "./models.js";

@@ -6,6 +6,26 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.14.0] - 2026-12-21
+
+### Added
+
+- A meal's health score. Every `DiaryMeal` of `diary.meals` carries
+  `healthScore`: a `score` from 1 to 10, the `positives` and `negatives` that
+  moved it, `complete`, and the `version` of the table it was worked out with.
+  The server works it out from the meal's nutrients per 100 kcal. `score` is
+  null when there is not enough to go on. New model `HealthScore`.
+
+### Changed
+
+- Documentation only. The creator of an app can now write their own formulas
+  for BMR, a plan's macros, the energy check on a food and the meal health
+  score, in the TrackCore dashboard. The server applies them; nothing changes
+  in the app. The comments on `formulaVersion`, `planVersion`,
+  `toleranceVersion` and `HealthScore.version` name the values that say an
+  app's own formulas were used: `custom_bmr_r<n>`, `custom_plan_r<n>`,
+  `custom_r<n>` and `hs-custom-r<n>`.
+
 ## [0.13.0] - 2026-12-10
 
 ### Added

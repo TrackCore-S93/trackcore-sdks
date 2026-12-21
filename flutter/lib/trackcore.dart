@@ -91,6 +91,7 @@ export 'src/models/diary.dart'
         DiaryMeals,
         DiaryRange,
         DiaryRangeDay,
+        HealthScore,
         LoggedFood,
         MealFlags,
         OwnFoodPage,

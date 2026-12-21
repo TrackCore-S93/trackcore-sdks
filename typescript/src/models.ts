@@ -159,16 +159,25 @@ export type ReconciliationBasis = "per_100g" | "per_100ml" | "as_provided";
 /**
  * Energy reconciled server-side (DM-N5 / P-016).
  *
- * **The provider's energy always wins.** The Atwater figure is returned beside
- * it, never instead of it. So the tolerance can change how often a food is
- * *flagged* and can never change a number an end user sees.
+ * **The provider's energy always wins.** The figure worked out from the
+ * macros is returned beside it, never instead of it. So the tolerance can
+ * change how often a food is *flagged* and can never change an energy the
+ * provider gave. A food the provider gave no energy for carries the
+ * worked-out figure.
+ *
+ * That figure is TrackCore's (Atwater: 4, 4 and 9 kcal a gram) unless the
+ * app's creator wrote their own energy formula in the TrackCore dashboard;
+ * `tolerance_version` says which.
  */
 export interface EnergyReconciliation {
   readonly provider_value: Decimal | null;
   readonly computed_value: Decimal | null;
   readonly variance_pct: Decimal | null;
   readonly flagged: boolean;
-  /** `v1` is ±5 % or ±10 kcal — **provisional pending OQ-13**. */
+  /**
+   * `v1` is TrackCore's check, ±5 % or ±10 kcal. `custom_r<n>` is the app's
+   * own formula and tolerance, at the revision its creator last saved.
+   */
   readonly tolerance_version: string;
   readonly reason: ReconciliationReason;
   /** **Absent** where there is no energy at all. Distinct from either value. */
@@ -639,6 +648,36 @@ export interface MealFlags {
   readonly social: boolean;
 }
 
+/**
+ * How healthy a meal is, from 1 to 10, with the reasons.
+ *
+ * Worked out by the server from the nutrients of the foods in the meal, each
+ * measured per 100 kcal: protein and fibre raise it; sugar, saturated fat and
+ * sodium lower it. The same meal always gets the same score.
+ *
+ * The points are TrackCore's unless the app's creator wrote their own
+ * formulas in the TrackCore dashboard; `version` says which.
+ */
+export interface HealthScore {
+  /**
+   * 1 to 10, or `null` when there is not enough to go on. With
+   * `complete: false` that is "not enough data"; with `complete: true` the
+   * meal had nothing to score.
+   */
+  readonly score: number | null;
+  /**
+   * What the score was worked out with: `hs-1.0` is TrackCore's table,
+   * `hs-custom-r<n>` the app's own formulas at revision `n`.
+   */
+  readonly version: string;
+  /** The factors that raised the score, such as `High protein`. */
+  readonly positives: readonly string[];
+  /** The factors that lowered it, such as `High sugar`. */
+  readonly negatives: readonly string[];
+  /** `false` when a food in the meal had no value for a factor. */
+  readonly complete: boolean;
+}
+
 /** A meal: a name plus a timestamp, not a fixed daypart (DM-M1). */
 export interface DiaryMeal {
   readonly meal_id: string;
@@ -653,6 +692,8 @@ export interface DiaryMeal {
   readonly entries?: readonly DiaryMealEntry[];
   readonly nutrition_total?: NutritionDocument;
   readonly partial_sum?: boolean;
+  /** The meal's health score. On every meal of `diary.meals`. */
+  readonly health_score?: HealthScore;
   readonly environment?: "test" | "live";
 }
 
@@ -838,7 +879,7 @@ export interface Goal {
   /** The first local day this version applies to. */
   readonly effective_from: string;
   readonly targets: NutritionDocument;
-  /** `user_customised`, or whatever the customer recorded. */
+  /** `user_customised`, a plan's `plan_version`, or whatever the customer recorded. */
   readonly formula_version: string;
   readonly inputs: Readonly<Record<string, unknown>> | null;
   /** `targets.energy` by its own name, in kcal, or null. */
@@ -960,8 +1001,18 @@ export interface PlanFigures {
   readonly estimated_days_to_goal: number | null;
   /** `true` when the minimum daily energy was used instead of the goal's delta. */
   readonly energy_floor_applied: boolean;
+  /**
+   * The formula behind `bmr`: `mifflin_st_jeor_v1`, or `custom_bmr_r<n>` when
+   * the app's own BMR formula was used.
+   */
   readonly formula_version: string;
-  /** The rules behind the targets. Store it as a goal's `formulaVersion`. */
+  /**
+   * The rules behind the targets: `plan_v1`, or `custom_plan_r<n>` when the
+   * app's own BMR or macro formulas were used. Store it as a goal's
+   * `formulaVersion`: a goal stored under either name, and not changed by
+   * hand since, is brought up to date when the app's creator changes those
+   * formulas.
+   */
   readonly plan_version: string | null;
   readonly activity_multiplier: Decimal | null;
 }

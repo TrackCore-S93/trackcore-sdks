@@ -140,10 +140,15 @@ final class NutritionPlan {
   /// True when the minimum daily energy was used instead of the goal's delta.
   final bool energyFloorApplied;
 
-  /// The BMR formula. Empty when nothing was computed.
+  /// The BMR formula: `mifflin_st_jeor_v1`, or `custom_bmr_r<n>` when the
+  /// app's own BMR formula was used. Empty when nothing was computed.
   final String formulaVersion;
 
-  /// The rules behind the targets. Pass it to `setGoal` as `formulaVersion`.
+  /// The rules behind the targets: `plan_v1`, or `custom_plan_r<n>` when the
+  /// app's own BMR or macro formulas were used. Pass it to `setGoal` as
+  /// `formulaVersion`: a goal stored under either name, and not changed by
+  /// hand since, is brought up to date when the app's creator changes those
+  /// formulas.
   final String? planVersion;
 
   /// The activity multiplier applied.

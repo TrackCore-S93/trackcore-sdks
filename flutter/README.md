@@ -520,6 +520,34 @@ Switching user does not clear the response [cache](#caching-revalidation-only-an
 everything cached here is catalogue data, identical for every end user, and
 nothing user-scoped is stored on the device at all.
 
+### A meal's health score
+
+Every meal of `diary.meals` carries a score from 1 to 10 and the reasons for it:
+
+```dart
+final day = await TrackCore.instance.diary.meals('2026-12-14', timezone: 'Europe/London');
+final health = day.meals.first.healthScore;
+health?.score;       // 9, or null when there is not enough to go on
+health?.positives;   // ['High protein', 'High fibre']
+health?.negatives;   // []
+health?.complete;    // false when a food in the meal had no value for a factor
+health?.version;     // 'hs-1.0' for TrackCore's table, 'hs-custom-r3' for the app's own formulas
+```
+
+The server works it out from the meal's nutrients, each per 100 kcal: protein
+and fibre raise it; sugar, saturated fat and sodium lower it. A bigger portion
+of the same meal scores the same. It is worked out on each read, so it follows
+every edit to the meal. `score` is null with `complete` false when too much is
+missing ("not enough data"), and null with `complete` true for a meal with
+nothing to score.
+
+The points are TrackCore's unless the creator of the app wrote their own
+formulas in the TrackCore dashboard. The same goes for BMR, a plan's macros
+and the energy check on a food: the server uses the app's own formulas for
+every call made with that app's keys, and the app changes nothing. Each answer
+says which were used, in `version`, `formulaVersion`, `planVersion` and
+`toleranceVersion`.
+
 ### Deleting an end user
 
 When one of your users deletes their account, delete their TrackCore data too.

@@ -96,12 +96,18 @@ final class Provenance {
   }
 }
 
-/// TrackCore's energy figure reconciled against the Atwater calculation
+/// A food's energy checked against the energy its macronutrients give
 /// (DM-N5 / P-016).
 ///
-/// **The provider's value always wins.** The Atwater figure is returned beside
-/// it, never instead of it, so the tolerance can change how often a food is
-/// *flagged* and can never change a number an end user sees.
+/// **The provider's value always wins.** The figure worked out from the
+/// macros is returned beside it, never instead of it, so the tolerance can
+/// change how often a food is *flagged* and can never change an energy the
+/// provider gave. A food the provider gave no energy for carries the
+/// worked-out figure.
+///
+/// That figure is TrackCore's (Atwater: 4, 4 and 9 kcal a gram) unless the
+/// app's creator wrote their own energy formula in the TrackCore dashboard;
+/// [toleranceVersion] says which.
 final class EnergyReconciliation {
   /// Creates a reconciliation record.
   const EnergyReconciliation({
@@ -134,7 +140,8 @@ final class EnergyReconciliation {
   /// The energy the provider stated.
   final TcDecimal? providerValue;
 
-  /// The energy the Atwater factors give for the same macronutrients.
+  /// The energy worked out from the same macronutrients: with the Atwater
+  /// factors, or with the app's own formula.
   final TcDecimal? computedValue;
 
   /// How far apart the two are, as a percentage.
@@ -143,9 +150,10 @@ final class EnergyReconciliation {
   /// Whether the variance crossed the tolerance.
   final bool flagged;
 
-  /// Which tolerance table produced [flagged].
+  /// Which check produced [flagged].
   ///
-  /// `v1` is ±5 % or ±10 kcal — **provisional pending OQ-13**.
+  /// `v1` is TrackCore's, ±5 % or ±10 kcal. `custom_r<n>` is the app's own
+  /// formula and tolerance, at the revision its creator last saved.
   final String toleranceVersion;
 
   /// Why the comparison came out as it did.
@@ -675,7 +683,8 @@ final class Food {
   /// `null` only for a food with no servings at all.
   final EnergyReconciliation? energyReconciliation;
 
-  /// Which tolerance table [energyReconciliation] was judged against.
+  /// Which check [energyReconciliation] was judged against: `v1` for
+  /// TrackCore's, `custom_r<n>` for the app's own.
   final String? toleranceVersion;
 
   /// Where this food came from and when.

@@ -324,6 +324,56 @@ final class DiaryEntry {
   final String? cookingMethod;
 }
 
+/// How healthy a meal is, from 1 to 10, with the reasons.
+///
+/// Worked out by the server from the nutrients of the foods in the meal, each
+/// measured per 100 kcal: protein and fibre raise it; sugar, saturated fat and
+/// sodium lower it. The same meal always gets the same score.
+///
+/// The points are TrackCore's unless the app's creator wrote their own
+/// formulas in the TrackCore dashboard; [version] says which.
+final class HealthScore {
+  /// Creates a score.
+  const HealthScore({
+    required this.version,
+    this.score,
+    this.positives = const <String>[],
+    this.negatives = const <String>[],
+    this.complete = true,
+  });
+
+  /// Reads a score from a meal.
+  factory HealthScore.fromJson(Map<String, Object?> json) => HealthScore(
+        score: asIntOrNull(json['score']),
+        version: json['version'] as String? ?? '',
+        positives: ((json['positives'] as List<Object?>?) ?? const <Object?>[])
+            .whereType<String>()
+            .toList(growable: false),
+        negatives: ((json['negatives'] as List<Object?>?) ?? const <Object?>[])
+            .whereType<String>()
+            .toList(growable: false),
+        complete: json['complete'] == true,
+      );
+
+  /// 1 to 10, or null when there is not enough to go on. With [complete]
+  /// false that is "not enough data"; with [complete] true the meal had
+  /// nothing to score.
+  final int? score;
+
+  /// What the score was worked out with: `hs-1.0` is TrackCore's table,
+  /// `hs-custom-r<n>` the app's own formulas at revision `n`.
+  final String version;
+
+  /// The factors that raised the score, such as `High protein`.
+  final List<String> positives;
+
+  /// The factors that lowered it, such as `High sugar`.
+  final List<String> negatives;
+
+  /// False when a food in the meal had no value for a factor.
+  final bool complete;
+}
+
 /// A meal: a name plus a timestamp, not a fixed daypart (DM-M1).
 final class DiaryMeal {
   /// Creates a meal.
@@ -335,6 +385,7 @@ final class DiaryMeal {
     this.entries = const <DiaryEntry>[],
     this.nutritionTotal,
     this.partialSum = false,
+    this.healthScore,
     this.merged = false,
     this.localDate,
     this.timezone,
@@ -356,6 +407,9 @@ final class DiaryMeal {
             ? null
             : NutritionDocument.fromJson(json['nutrition_total']! as Map<String, Object?>),
         partialSum: json['partial_sum'] == true,
+        healthScore: json['health_score'] is Map<String, Object?>
+            ? HealthScore.fromJson(json['health_score']! as Map<String, Object?>)
+            : null,
         merged: json['merged'] == true,
         localDate: json['local_date'] as String?,
         timezone: json['timezone'] as String?,
@@ -381,6 +435,10 @@ final class DiaryMeal {
 
   /// DM-M4, for this meal.
   final bool partialSum;
+
+  /// The meal's health score. On every meal of a day's meals; null on a meal
+  /// write and from a server that does not send it.
+  final HealthScore? healthScore;
 
   /// True when a create merged into a meal already in that minute (DM-M1).
   ///
@@ -473,7 +531,8 @@ final class DiaryGoal {
   final NutritionDocument targets;
 
   /// Where the numbers came from. `user_customised` when the customer chose
-  /// them, otherwise the version of the formula that produced them (DM-D2).
+  /// them, otherwise the version of the plan that produced them: `plan_v1`,
+  /// or `custom_plan_r<n>` for an app's own formulas (DM-D2).
   final String formulaVersion;
 
   /// `test` or `live`.

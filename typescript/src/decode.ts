@@ -105,6 +105,8 @@ const INTEGER_FIELDS: ReadonlySet<string> = new Set([
   "deleted",
   "days_recomputed",
   "estimated_days_to_goal",
+  // A meal's health score: a whole number from 1 to 10.
+  "score",
 ]);
 
 /**
