@@ -333,6 +333,25 @@ day.weight_kg;      // { value: 72.4, unit: "kg", measured_on: "2026-11-11" } or
 
 `healthData` needs the `health.sync` entitlement **and** a Data Processing Agreement on file for your account, else `403 dpa_required`. It reads no device health store; a device SDK or your own code passes the values.
 
+### Which features are on
+
+The creator of an app switches each feature on or off in the TrackCore dashboard. Ask which are on when the app starts, and hide the rest:
+
+```ts
+import { isFeatureOn } from "@trackcore/sdk";
+
+const features = await trackcore.features.list();
+if (isFeatureOn(features, "ai.label")) showLabelScanner();
+
+features.features;
+// [{ code: "nutrition.search", name: "Food Search", enabled: true,  reason: null },
+//  { code: "ai.label",         name: "Label AI",    enabled: false, reason: "feature_off_for_app" }, …]
+```
+
+`reason` says why a feature is off: `not_in_plan` (the customer does not hold it), `feature_off_for_app` (switched off in the dashboard) or `dpa_required` (it needs a Data Processing Agreement). Treat a reason you do not know as off.
+
+A switch shows here within a minute, and that is also when calls to the feature start being refused. So read the list again when the app comes back to the front, and still handle the refusal: a call to a feature that is off throws an `AuthorizationError` with `code: "entitlement_required"`, and `reason: "feature_off_for_app"` when the app switched it off.
+
 ### A meal's health score
 
 Every meal of `diary.meals` carries a score from 1 to 10 and the reasons for it:
@@ -541,6 +560,7 @@ trackcore.foods.batch(ids, { signal?, revalidate? })      // max 100 (P-021)
 trackcore.nlp.search(text, { locale?, cookingMethod?, context?, signal? })       // locale e.g. "en-GB"
 trackcore.nlp.fromSpeech(audio, { locale?, cookingMethod?, context?, signal? })
 trackcore.capabilities.list({ signal? })
+trackcore.features.list({ signal? })                      // which features are on and off for this app
 trackcore.health()
 
 trackcore.auth.createSession({ externalId, ttlSeconds?, signal? })   // secret key: mint a device session token

@@ -520,6 +520,31 @@ Switching user does not clear the response [cache](#caching-revalidation-only-an
 everything cached here is catalogue data, identical for every end user, and
 nothing user-scoped is stored on the device at all.
 
+### Which features are on
+
+The creator of an app switches each feature on or off in the TrackCore
+dashboard. Ask which are on when the app starts, and hide the rest:
+
+```dart
+final features = await TrackCore.instance.features.list();
+if (features.isOn('ai.label')) showLabelScanner();
+
+final label = features['ai.label'];
+label?.enabled;   // false
+label?.reason;    // FeatureOffReason.featureOffForApp
+```
+
+`reason` says why a feature is off: `notInPlan` (the customer does not hold
+it), `featureOffForApp` (switched off in the dashboard) or `dpaRequired` (it
+needs a Data Processing Agreement). A reason this build does not know reads as
+`unknown`, and the feature is still off.
+
+A switch shows here within a minute, and that is also when calls to the
+feature start being refused. So read the list again when the app comes back to
+the front, and still handle the refusal: a call to a feature that is off
+throws a `TrackCoreApiException` with the code `entitlementRequired`, and the
+`reason` `feature_off_for_app` when the app switched it off.
+
 ### A meal's health score
 
 Every meal of `diary.meals` carries a score from 1 to 10 and the reasons for it:

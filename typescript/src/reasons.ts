@@ -113,6 +113,7 @@ export type TrackCoreErrorReason =
   | "too_many_target_dates"
   | "value_not_accepted"
   | "value_out_of_range"
+  | "feature_off_for_app"
   | "role_not_permitted"
   | "secret_key_required"
   | "session_user_mismatch"
@@ -228,6 +229,7 @@ export const ERROR_REASONS: Readonly<Record<TrackCoreErrorReason, ErrorReasonSpe
   too_many_target_dates: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "At most {limit} target dates may be copied to in one call." }),
   value_not_accepted: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "{parameter} must be one of: {accepted}." }),
   value_out_of_range: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "{parameter} is outside the accepted range." }),
+  feature_off_for_app: Object.freeze({ code: "entitlement_required", status: 403, domain: "platform", messageTemplate: "The {capability} feature is switched off for this app. Its owner can switch it on in the dashboard." }),
   role_not_permitted: Object.freeze({ code: "user_scope_violation", status: 403, domain: "console", messageTemplate: "Your role does not allow this." }),
   secret_key_required: Object.freeze({ code: "user_scope_violation", status: 403, domain: "auth", messageTemplate: "This operation needs a secret key; a publishable key cannot perform it." }),
   session_user_mismatch: Object.freeze({ code: "user_scope_violation", status: 403, domain: "auth", messageTemplate: "The session token belongs to a different end user than the one named." }),

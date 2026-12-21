@@ -6,6 +6,17 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.15.0] - 2026-12-21
+
+### Added
+
+- Which features are on and off for the app. `TrackCore.instance.features.list()`
+  reads every feature TrackCore sells with `enabled` and, when it is off, the
+  `reason`: the customer does not hold it, the app's creator switched it off
+  in the TrackCore dashboard, or it needs a Data Processing Agreement.
+  `FeatureList.isOn(code)` answers for one feature. New models `FeatureList`
+  and `Feature`, new enum `FeatureOffReason`, new `TrackCoreFeaturesApi`.
+
 ## [0.14.0] - 2026-12-21
 
 ### Added

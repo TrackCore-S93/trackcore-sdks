@@ -368,6 +368,30 @@ enum CatalogueEnvironment implements WireEnum {
       _lookup(CatalogueEnvironment.values, value, CatalogueEnvironment.unknown);
 }
 
+/// Why a feature is off for the app. See `FeatureList`.
+enum FeatureOffReason implements WireEnum {
+  /// The customer does not hold the feature.
+  notInPlan('not_in_plan'),
+
+  /// The app's creator switched it off in the TrackCore dashboard.
+  featureOffForApp('feature_off_for_app'),
+
+  /// It needs a Data Processing Agreement and none is on file.
+  dpaRequired('dpa_required'),
+
+  /// A reason this build of the SDK does not know. The feature is still off.
+  unknown('');
+
+  const FeatureOffReason(this.wireName);
+
+  @override
+  final String wireName;
+
+  /// Reads a wire value, falling back to [unknown].
+  static FeatureOffReason fromWireName(String? value) =>
+      _lookup(FeatureOffReason.values, value, FeatureOffReason.unknown);
+}
+
 /// The symbology a barcode was accepted as.
 enum BarcodeFormat implements WireEnum {
   /// 12 digits.

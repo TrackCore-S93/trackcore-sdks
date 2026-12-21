@@ -207,6 +207,8 @@ const DECLARED: Record<string, { all: string[]; optional: string[] }> = {
     optional: [],
   },
   CapabilityCatalogue: { all: ["environment", "capabilities"], optional: [] },
+  Feature: { all: ["code", "name", "enabled", "reason"], optional: [] },
+  FeatureList: { all: ["environment", "features"], optional: [] },
   HealthScore: { all: ["score", "version", "positives", "negatives", "complete"], optional: [] },
   ProbeOk: { all: ["status", "version"], optional: [] },
 };

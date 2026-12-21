@@ -37,6 +37,7 @@ import type {
   HealthUploadResult,
   Profile,
   CapabilityCatalogue,
+  FeatureList,
   CardList,
   CopyResult,
   DailyNutrition,
@@ -172,6 +173,7 @@ export const decodeNlpResult = (body: JsonValue): NlpResult => decode<NlpResult>
 export const decodeBatchReadResult = (body: JsonValue): BatchReadResult => decode<BatchReadResult>(body);
 export const decodeCapabilityCatalogue = (body: JsonValue): CapabilityCatalogue =>
   decode<CapabilityCatalogue>(body);
+export const decodeFeatureList = (body: JsonValue): FeatureList => decode<FeatureList>(body);
 export const decodeProbeOk = (body: JsonValue): ProbeOk => decode<ProbeOk>(body);
 
 export const decodeDailyNutrition = (body: JsonValue): DailyNutrition => decode<DailyNutrition>(body);

@@ -17,6 +17,7 @@ import 'api/auth_api.dart';
 import 'api/barcode_api.dart';
 import 'api/capabilities_api.dart';
 import 'api/diary_api.dart';
+import 'api/features_api.dart';
 import 'api/foods_api.dart';
 import 'api/health_api.dart';
 import 'api/image_api.dart';
@@ -173,6 +174,9 @@ final class TrackCore {
 
   /// The capability catalogue.
   TrackCoreCapabilitiesApi get capabilities => _require().capabilities;
+
+  /// Which features are on and off for this app.
+  TrackCoreFeaturesApi get features => _require().features;
 
   /// Session minting, for a server-side configuration.
   TrackCoreAuthApi get auth => _require().auth;

@@ -9,11 +9,11 @@
  */
 
 import { Credential, type Warn } from "./credentials.js";
-import { decodeCapabilityCatalogue, decodeProbeOk } from "./decode.js";
+import { decodeCapabilityCatalogue, decodeFeatureList, decodeProbeOk } from "./decode.js";
 import { ConfigurationError } from "./errors.js";
 import { assertValidExternalId } from "./identity.js";
 import { processEnv } from "./environment.js";
-import type { CapabilityCatalogue, ProbeOk } from "./models.js";
+import type { CapabilityCatalogue, FeatureList, ProbeOk } from "./models.js";
 import {
   getDiaryDay,
   getDiaryMeals,
@@ -556,6 +556,30 @@ export class TrackCore {
         signal: options.signal,
       });
       return decodeCapabilityCatalogue(response.body);
+    },
+  };
+
+  readonly features = {
+    /**
+     * `GET /v1/features`: which features are on and off for this app.
+     *
+     * Every feature TrackCore sells, each with `enabled` and, when it is off,
+     * the `reason`: `not_in_plan`, `feature_off_for_app` (switched off in the
+     * TrackCore dashboard) or `dpa_required`. Read it when the app starts and
+     * hide what is off; {@link isFeatureOn} answers for one code.
+     *
+     * A switch made in the dashboard shows here within a minute, which is
+     * also when calls to the feature start being refused. So read it again
+     * when the app comes back to the front, and still handle
+     * `entitlement_required` on a call.
+     */
+    list: async (options: { signal?: AbortSignal | undefined } = {}): Promise<FeatureList> => {
+      const response = await this.transport.request({
+        method: "GET",
+        path: "/v1/features",
+        signal: options.signal,
+      });
+      return decodeFeatureList(response.body);
     },
   };
 

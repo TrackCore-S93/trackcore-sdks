@@ -727,6 +727,16 @@
       ]
     },
     {
+      "reason": "feature_off_for_app",
+      "code": "entitlement_required",
+      "status": 403,
+      "domain": "platform",
+      "message_template": "The {capability} feature is switched off for this app. Its owner can switch it on in the dashboard.",
+      "required_fields": [
+        "capability"
+      ]
+    },
+    {
       "reason": "role_not_permitted",
       "code": "user_scope_violation",
       "status": 403,

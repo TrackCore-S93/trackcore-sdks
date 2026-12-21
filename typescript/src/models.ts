@@ -460,6 +460,39 @@ export interface CapabilityCatalogue {
   readonly capabilities: readonly Capability[];
 }
 
+/**
+ * Why a feature is off for the app.
+ *
+ * - `not_in_plan`: the customer does not hold it.
+ * - `feature_off_for_app`: the app's creator switched it off in the TrackCore
+ *   dashboard.
+ * - `dpa_required`: it needs a Data Processing Agreement and none is on file.
+ *
+ * The server may add a reason. Treat one you do not know as off.
+ */
+export type FeatureOffReason = "not_in_plan" | "feature_off_for_app" | "dpa_required" | (string & {});
+
+/** One feature, as the calling app has it. */
+export interface Feature {
+  /** The capability code, such as `nutrition.search` or `ai.label`. */
+  readonly code: string;
+  readonly name: string;
+  /** `true` when a call to the feature is let through for this app. */
+  readonly enabled: boolean;
+  /** `null` when `enabled`, otherwise why the feature is off. */
+  readonly reason: FeatureOffReason | null;
+}
+
+/**
+ * `GET /v1/features`: every feature TrackCore sells, on or off for the app
+ * the key belongs to. Read it at start to hide what is off, in place of
+ * calling a feature and catching `entitlement_required`.
+ */
+export interface FeatureList {
+  readonly environment: "live" | "test";
+  readonly features: readonly Feature[];
+}
+
 /** The symbology a barcode was accepted as. */
 export type BarcodeFormat = "UPC_A" | "UPC_E" | "EAN_8" | "EAN_13";
 

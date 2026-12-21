@@ -294,6 +294,95 @@ final class CapabilityCatalogue {
   }
 }
 
+/// One feature, as the calling app has it.
+final class Feature {
+  /// Creates a feature.
+  const Feature({
+    required this.code,
+    required this.name,
+    required this.enabled,
+    this.reason,
+    this.reasonName,
+  });
+
+  /// Reads one row of a `/v1/features` body.
+  ///
+  /// A row is on only when the server says so and gives no reason, so a
+  /// feature this build cannot read is off, never on.
+  factory Feature.fromJson(Map<String, Object?> json) {
+    final reasonName = json['reason'] as String?;
+    final enabled = json['enabled'] == true && reasonName == null;
+    return Feature(
+      code: json['code'] as String? ?? '',
+      name: json['name'] as String? ?? '',
+      enabled: enabled,
+      reason: enabled ? null : FeatureOffReason.fromWireName(reasonName),
+      reasonName: reasonName,
+    );
+  }
+
+  /// The capability code, such as `nutrition.search` or `ai.label`.
+  final String code;
+
+  /// The feature's name.
+  final String name;
+
+  /// True when a call to the feature is let through for this app.
+  final bool enabled;
+
+  /// Null when [enabled], otherwise why the feature is off.
+  final FeatureOffReason? reason;
+
+  /// The reason as the server spelt it, for one this build does not know.
+  final String? reasonName;
+
+  @override
+  String toString() =>
+      'Feature($code, ${enabled ? 'on' : 'off: ${reasonName ?? 'unknown'}'})';
+}
+
+/// `GET /v1/features`: every feature TrackCore sells, on or off for the app
+/// the key belongs to.
+///
+/// Read it at start to hide what is off, in place of calling a feature and
+/// catching `entitlement_required`.
+final class FeatureList {
+  /// Creates a list.
+  const FeatureList({required this.environment, required this.features});
+
+  /// Reads a `/v1/features` body.
+  factory FeatureList.fromJson(Map<String, Object?> json) => FeatureList(
+        environment:
+            CatalogueEnvironment.fromWireName(json['environment'] as String?),
+        features: switch (json['features']) {
+          final List<Object?> list => List.unmodifiable(
+              list
+                  .whereType<Map<String, Object?>>()
+                  .map(Feature.fromJson),
+            ),
+          _ => const <Feature>[],
+        },
+      );
+
+  /// Which environment the credential belongs to.
+  final CatalogueEnvironment environment;
+
+  /// Every feature, in catalogue order.
+  final List<Feature> features;
+
+  /// The feature with [code], or null when the list does not carry it.
+  Feature? operator [](String code) {
+    for (final feature in features) {
+      if (feature.code == code) return feature;
+    }
+    return null;
+  }
+
+  /// Whether the feature with [code] is on. One the list does not carry is
+  /// off.
+  bool isOn(String code) => this[code]?.enabled ?? false;
+}
+
 /// `GET /healthz` and `GET /readyz`.
 ///
 /// Liveness only: it touches nothing and proves nothing else. A healthy answer

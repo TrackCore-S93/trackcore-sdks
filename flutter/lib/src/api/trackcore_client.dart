@@ -16,6 +16,7 @@ import 'auth_api.dart';
 import 'barcode_api.dart';
 import 'capabilities_api.dart';
 import 'diary_api.dart';
+import 'features_api.dart';
 import 'foods_api.dart';
 import 'health_api.dart';
 import 'image_api.dart';
@@ -61,6 +62,7 @@ final class TrackCoreClient {
         image = TrackCoreImageApi(_transport),
         nlp = TrackCoreNlpApi(_transport),
         capabilities = TrackCoreCapabilitiesApi(_transport),
+        features = TrackCoreFeaturesApi(_transport),
         diary = TrackCoreDiaryApi(_transport),
         auth = TrackCoreAuthApi(_transport),
         users = TrackCoreUsersApi(_transport),
@@ -232,6 +234,9 @@ final class TrackCoreClient {
 
   /// The capability catalogue: `capabilities.list()`.
   final TrackCoreCapabilitiesApi capabilities;
+
+  /// Which features are on and off for this app: `features.list()`.
+  final TrackCoreFeaturesApi features;
 
   /// One end user's food log (T-096 … T-105).
   ///

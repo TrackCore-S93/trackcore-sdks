@@ -30,6 +30,7 @@ export 'src/api/auth_api.dart' show TrackCoreAuthApi;
 export 'src/api/barcode_api.dart' show TrackCoreBarcodeApi;
 export 'src/api/capabilities_api.dart' show TrackCoreCapabilitiesApi;
 export 'src/api/diary_api.dart' show TrackCoreDiaryApi;
+export 'src/api/features_api.dart' show TrackCoreFeaturesApi;
 export 'src/api/foods_api.dart' show TrackCoreFoodsApi;
 export 'src/api/health_api.dart' show HealthRecordInput, TrackCoreHealthApi;
 export 'src/api/image_api.dart' show PhotoScan, PhotosRecognition, TrackCoreImageApi;
@@ -104,6 +105,7 @@ export 'src/models/enums.dart'
         CapabilityCostClass,
         CarbohydrateBasis,
         CatalogueEnvironment,
+        FeatureOffReason,
         EnergySource,
         BarcodeFormat,
         BarcodeStatus,
@@ -150,6 +152,8 @@ export 'src/models/results.dart'
         BatchReadResult,
         Capability,
         CapabilityCatalogue,
+        Feature,
+        FeatureList,
         FoodSuggestion,
         ProbeOk,
         SearchResults;

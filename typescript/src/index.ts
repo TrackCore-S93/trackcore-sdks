@@ -26,6 +26,7 @@ export {
 export type { ExtractLabelOptions, LabelImage } from "./resources/label.js";
 export { MAX_PHOTOS_PER_CALL } from "./resources/image.js";
 export { consumedQuantityFor } from "./measurements.js";
+export { isFeatureOn } from "./features.js";
 export type { PhotoScan, PhotosRecognition, RecognizeImageOptions, RecognizePhotosOptions } from "./resources/image.js";
 export type { SearchSpeechOptions } from "./resources/nlp.js";
 
@@ -114,6 +115,9 @@ export type {
   CookingMethod,
   DataQuality,
   EnergyReconciliation,
+  Feature,
+  FeatureList,
+  FeatureOffReason,
   Food,
   FoodId,
   FoodType,

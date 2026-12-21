@@ -72,6 +72,8 @@ const Map<String, Set<String>> modelKeys = {
     'requires_entitlement', 'billed_as', 'requires_dpa', 'cost_class',
   },
   'CapabilityCatalogue': {'environment', 'capabilities'},
+  'Feature': {'code', 'name', 'enabled', 'reason'},
+  'FeatureList': {'environment', 'features'},
   'ProbeOk': {'status', 'version'},
 };
 
