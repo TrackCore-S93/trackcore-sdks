@@ -28,6 +28,7 @@ export { MAX_PHOTOS_PER_CALL } from "./resources/image.js";
 export { consumedQuantityFor } from "./measurements.js";
 export { isFeatureOn } from "./features.js";
 export type { PhotoScan, PhotosRecognition, RecognizeImageOptions, RecognizePhotosOptions } from "./resources/image.js";
+export { MAX_DESCRIPTION_CHARS } from "./resources/image.js";
 export type { SearchSpeechOptions } from "./resources/nlp.js";
 
 // -- the numeric contract ---------------------------------------------------

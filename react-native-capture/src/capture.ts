@@ -94,6 +94,7 @@ export interface CaptureClient {
 interface RecognizeOptions {
   readonly region?: string | undefined;
   readonly language?: string | undefined;
+  readonly description?: string | undefined;
   readonly filename?: string | undefined;
   readonly contentType?: string | undefined;
 }
@@ -288,10 +289,17 @@ export interface CaptureOptions {
 }
 
 export interface RecognizeCaptureOptions extends CaptureOptions {
-  /** Two-letter region. The provider defaults to US when omitted. */
+  /** Two-letter region. Checked by the server, and otherwise has no effect. */
   readonly region?: string | undefined;
-  /** Used only when `region` is also set. */
+  /** Checked by the server, and otherwise has no effect. */
   readonly language?: string | undefined;
+  /**
+   * The user's own note about the photo, such as "turkey burger, about
+   * 150 g of fries". Optional, and a hint only: it is used where it fits
+   * what the photo shows. Only the first 500 characters are used. Needs
+   * a core client that sends it; an older one leaves it out.
+   */
+  readonly description?: string | undefined;
 }
 
 /** The label photo is kept large: the scanner reads digits, and wants about 1200 pixels across the label. */
@@ -318,19 +326,19 @@ export async function captureLabel({ client, source, picker }: CaptureOptions): 
  * that is neither JPEG nor PNG rejects with {@link TrackCorePhotoFormatError}
  * before anything is sent.
  */
-export async function captureFood({ client, source, picker, region, language }: RecognizeCaptureOptions): Promise<unknown | null> {
+export async function captureFood({ client, source, picker, region, language, description }: RecognizeCaptureOptions): Promise<unknown | null> {
   const photo = await (picker ?? new ImagePickerPhotos()).pick(source, MEAL_PICK);
   if (photo === null) return null;
   const typed = jpegOrPng(photo, "food.jpg");
-  return client.image.food(typed, { filename: typed.filename, contentType: typed.contentType, region, language });
+  return client.image.food(typed, { filename: typed.filename, contentType: typed.contentType, region, language, description });
 }
 
 /** Takes or picks a fridge photo and sends it to FridgeAI. Same capture as {@link captureFood}. */
-export async function captureFridge({ client, source, picker, region, language }: RecognizeCaptureOptions): Promise<unknown | null> {
+export async function captureFridge({ client, source, picker, region, language, description }: RecognizeCaptureOptions): Promise<unknown | null> {
   const photo = await (picker ?? new ImagePickerPhotos()).pick(source, MEAL_PICK);
   if (photo === null) return null;
   const typed = jpegOrPng(photo, "fridge.jpg");
-  return client.image.fridge(typed, { filename: typed.filename, contentType: typed.contentType, region, language });
+  return client.image.fridge(typed, { filename: typed.filename, contentType: typed.contentType, region, language, description });
 }
 
 /** The most photos one several-photo call picks and sends. The core client takes no more. */
@@ -342,10 +350,17 @@ export interface RecognizeManyCaptureOptions {
   readonly limit?: number | undefined;
   /** Defaults to `react-native-image-picker`. */
   readonly picker?: PhotoPicker | undefined;
-  /** Two-letter region. The provider defaults to US when omitted. */
+  /** Two-letter region. Checked by the server, and otherwise has no effect. */
   readonly region?: string | undefined;
-  /** Used only when `region` is also set. */
+  /** Checked by the server, and otherwise has no effect. */
   readonly language?: string | undefined;
+  /**
+   * The user's own note about the photo, such as "turkey burger, about
+   * 150 g of fries". Optional, and a hint only: it is used where it fits
+   * what the photo shows. Only the first 500 characters are used. Needs
+   * a core client that sends it; an older one leaves it out.
+   */
+  readonly description?: string | undefined;
 }
 
 /**
@@ -367,7 +382,7 @@ export function captureFridgePhotos(options: RecognizeManyCaptureOptions): Promi
 }
 
 async function captureMany(
-  { client, limit = MAX_PHOTOS, picker, region, language }: RecognizeManyCaptureOptions,
+  { client, limit = MAX_PHOTOS, picker, region, language, description }: RecognizeManyCaptureOptions,
   kind: "food" | "fridge",
 ): Promise<unknown | null> {
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_PHOTOS) {
@@ -385,7 +400,7 @@ async function captureMany(
   if (photos === null) return null;
   // Some galleries ignore the limit. Nothing past it is sent.
   const typed = photos.slice(0, limit).map((photo, at) => jpegOrPng(photo, `${kind}-${at + 1}.jpg`));
-  return send.call(client.image, typed, { region, language });
+  return send.call(client.image, typed, { region, language, description });
 }
 
 /** Keeps a JPEG or PNG and names it; refuses anything else by its magic bytes, not its declared type. */

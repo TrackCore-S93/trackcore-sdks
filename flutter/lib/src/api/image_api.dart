@@ -75,9 +75,18 @@ final class PhotosRecognition {
 
 /// `POST /v1/image/food` and `POST /v1/image/fridge`.
 ///
-/// Photo bytes in, FatSecret's recognition out. Opening a camera or a
-/// gallery is `package:trackcore_label`. This class has no capture method.
+/// Photo bytes in, TrackCore foods out. Opening a camera or a gallery is
+/// `package:trackcore_label`. This class has no capture method.
 /// `food` requires `ai.food_scan`. `fridge` requires `ai.fridge`.
+///
+/// Every call takes an optional `description`: the user's own note about
+/// the photo, such as "turkey burger, about 150 g of fries, cooked in
+/// butter". It is a hint. Recognition decides what is in the photo first
+/// and uses the note where it fits: to name a food more exactly, to add
+/// what a photo cannot show, or to set an amount. A note that contradicts
+/// the photo changes nothing. Only the first [maxDescriptionChars]
+/// characters are used; a longer note is cut, never refused. Empty or
+/// blank is the same as none.
 final class TrackCoreImageApi {
   /// Creates the image API over the client's transport.
   const TrackCoreImageApi(this._transport);
@@ -88,12 +97,14 @@ final class TrackCoreImageApi {
   ///
   /// `status: no_match` means nothing in the photo was recognised. It
   /// does not throw. An empty [bytes] is refused here, before a request.
+  /// [description] is the user's own note about the photo; see the class.
   Future<Map<String, Object?>> food(
     Uint8List bytes, {
     String filename = 'food.jpg',
     String contentType = 'image/jpeg',
     String? region,
     String? language,
+    String? description,
   }) {
     return _recognize(
       '/v1/image/food',
@@ -102,10 +113,11 @@ final class TrackCoreImageApi {
       contentType: contentType,
       region: region,
       language: language,
+      description: description,
     );
   }
 
-  /// Sends a fridge photo and returns FatSecret's recognition.
+  /// Sends a fridge photo and returns TrackCore foods.
   ///
   /// Same result as [food]. The entitlement is `ai.fridge`.
   Future<Map<String, Object?>> fridge(
@@ -114,6 +126,7 @@ final class TrackCoreImageApi {
     String contentType = 'image/jpeg',
     String? region,
     String? language,
+    String? description,
   }) {
     return _recognize(
       '/v1/image/fridge',
@@ -122,11 +135,16 @@ final class TrackCoreImageApi {
       contentType: contentType,
       region: region,
       language: language,
+      description: description,
     );
   }
 
   /// The most photos one [foodPhotos] or [fridgePhotos] call takes.
   static const int maxPhotosPerCall = 10;
+
+  /// How many characters of a photo's `description` are used. The rest is
+  /// cut.
+  static const int maxDescriptionChars = 500;
 
   /// Scans several photos of one meal and returns them as one result.
   ///
@@ -142,13 +160,24 @@ final class TrackCoreImageApi {
   ///
   /// [concurrency] is how many photos are being sent at once, 1 to 4. The
   /// server resizes large photos one at a time, so more gains nothing.
+  ///
+  /// [description] is about the whole meal, and goes with every photo.
   Future<PhotosRecognition> foodPhotos(
     List<Uint8List> photos, {
     String? region,
     String? language,
+    String? description,
     int concurrency = 2,
   }) {
-    return _recognizeMany('/v1/image/food', 'food', photos, region: region, language: language, concurrency: concurrency);
+    return _recognizeMany(
+      '/v1/image/food',
+      'food',
+      photos,
+      region: region,
+      language: language,
+      description: description,
+      concurrency: concurrency,
+    );
   }
 
   /// Scans several photos of one fridge. Same behaviour as [foodPhotos].
@@ -157,9 +186,18 @@ final class TrackCoreImageApi {
     List<Uint8List> photos, {
     String? region,
     String? language,
+    String? description,
     int concurrency = 2,
   }) {
-    return _recognizeMany('/v1/image/fridge', 'fridge', photos, region: region, language: language, concurrency: concurrency);
+    return _recognizeMany(
+      '/v1/image/fridge',
+      'fridge',
+      photos,
+      region: region,
+      language: language,
+      description: description,
+      concurrency: concurrency,
+    );
   }
 
   Future<PhotosRecognition> _recognizeMany(
@@ -168,6 +206,7 @@ final class TrackCoreImageApi {
     List<Uint8List> photos, {
     required String? region,
     required String? language,
+    required String? description,
     required int concurrency,
   }) async {
     if (photos.isEmpty) {
@@ -209,6 +248,7 @@ final class TrackCoreImageApi {
             contentType: png ? 'image/png' : 'image/jpeg',
             region: region,
             language: language,
+            description: description,
           );
           final items = result['items']! as List<Object?>;
           final matched = result['status'] != 'no_match' && items.isNotEmpty;
@@ -257,6 +297,7 @@ final class TrackCoreImageApi {
     required String contentType,
     String? region,
     String? language,
+    String? description,
   }) async {
     if (bytes.isEmpty) {
       throw const TrackCoreValidationException(
@@ -269,6 +310,7 @@ final class TrackCoreImageApi {
       bytes: bytes,
       filename: filename,
       contentType: contentType,
+      description: _photoDescription(description),
     );
     final query = <String, String>{};
     if (region != null && region.isNotEmpty) query['region'] = region;
@@ -300,12 +342,31 @@ final class _MultipartImage {
   final String contentType;
 }
 
+/// The note as it is sent: trimmed, and cut to
+/// [TrackCoreImageApi.maxDescriptionChars] characters, counted as the
+/// server counts them and never through the middle of one. Empty when there
+/// is none.
+String _photoDescription(String? description) {
+  if (description == null) return '';
+  final trimmed = description.trim();
+  if (trimmed.length <= TrackCoreImageApi.maxDescriptionChars) return trimmed;
+  final characters = trimmed.runes;
+  if (characters.length <= TrackCoreImageApi.maxDescriptionChars) return trimmed;
+  return String.fromCharCodes(characters.take(TrackCoreImageApi.maxDescriptionChars)).trim();
+}
+
 _MultipartImage _multipartImage({
   required Uint8List bytes,
   required String filename,
   required String contentType,
+  String description = '',
 }) {
-  const boundary = 'trackcore-image';
+  // The note is the user's own words, so the line that ends a part must not
+  // be something they can have typed.
+  var boundary = 'trackcore-image';
+  while (description.contains(boundary)) {
+    boundary = '$boundary-x';
+  }
   final safeName = filename.replaceAll(RegExp(r'[\r\n"]'), '').trim();
   final name = safeName.isEmpty ? 'food.jpg' : safeName;
   final header = '--$boundary\r\n'
@@ -315,8 +376,15 @@ _MultipartImage _multipartImage({
   final builder = BytesBuilder(copy: false);
   builder
     ..add(utf8.encode(header))
-    ..add(bytes)
-    ..add(utf8.encode('\r\n--$boundary--\r\n'));
+    ..add(bytes);
+  if (description.isNotEmpty) {
+    builder
+      ..add(utf8.encode('\r\n--$boundary\r\n'
+          'Content-Disposition: form-data; name="description"\r\n'
+          '\r\n'))
+      ..add(utf8.encode(description));
+  }
+  builder.add(utf8.encode('\r\n--$boundary--\r\n'));
   return _MultipartImage(
     body: builder.toBytes(),
     contentType: 'multipart/form-data; boundary=$boundary',

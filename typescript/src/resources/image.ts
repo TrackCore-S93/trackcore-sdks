@@ -5,7 +5,7 @@
  * and does not read a file. A capture or a file picker lives in the app, or
  * in the optional Flutter package, and hands the bytes here.
  *
- * Both calls send the photo to FatSecret image recognition. The entitlement
+ * Both calls send the photo to TrackCore's food recognition. The entitlement
  * is what differs: `ai.food_scan` for a meal, `ai.fridge` for a fridge.
  */
 
@@ -15,13 +15,28 @@ import type { JsonObject, JsonValue } from "../json.js";
 import type { ExtractLabelOptions, LabelImage } from "./label.js";
 
 export interface RecognizeImageOptions extends ExtractLabelOptions {
-  /** Two-letter region. FatSecret defaults to US when omitted. */
+  /** Two-letter region. Checked by the server, and otherwise has no effect. */
   readonly region?: string | undefined;
-  /** Used only when `region` is also set. */
+  /** Checked by the server, and otherwise has no effect. */
   readonly language?: string | undefined;
+  /**
+   * The user's own note about the photo, for example
+   * `"turkey burger, about 150 g of fries, cooked in butter"`. Optional.
+   *
+   * It is a hint. Recognition decides what is in the photo first, and uses
+   * the note where it fits: to name a food more exactly, to add what a photo
+   * cannot show, or to set an amount. A note that contradicts the photo
+   * changes nothing. Only the first {@link MAX_DESCRIPTION_CHARS} characters
+   * are used; a longer note is cut, never refused. Empty or blank is the
+   * same as none.
+   */
+  readonly description?: string | undefined;
 }
 
-/** Sends a meal photo and returns FatSecret's recognition. */
+/** How many characters of a photo's `description` are used. The rest is cut. */
+export const MAX_DESCRIPTION_CHARS = 500;
+
+/** Sends a meal photo and returns TrackCore foods. */
 export function recognizeFood(
   client: TrackCore,
   image: LabelImage,
@@ -30,7 +45,7 @@ export function recognizeFood(
   return recognize(client, "food", image, options);
 }
 
-/** Sends a fridge photo and returns FatSecret's recognition. */
+/** Sends a fridge photo and returns TrackCore foods. */
 export function recognizeFridge(
   client: TrackCore,
   image: LabelImage,
@@ -91,7 +106,8 @@ export interface PhotosRecognition {
  *
  * The API takes one photo per request, so each photo is its own
  * `POST /v1/image/food`: its own timeout, its own retries, and its own
- * metered scan. Up to {@link MAX_PHOTOS_PER_CALL} photos.
+ * metered scan. Up to {@link MAX_PHOTOS_PER_CALL} photos. A `description`
+ * is about the whole meal, and goes with every photo.
  *
  * One photo failing does not lose the others: it is reported in `photos`
  * and counted in `failed`. The call throws only when every photo failed
@@ -185,6 +201,8 @@ async function recognize(
   const form = new FormData();
   const blob = image instanceof Blob ? image : imageBlob(image.bytes, options.contentType ?? image.contentType ?? "image/jpeg");
   form.append("image", blob, photoFilename(image, options, `${kind}.jpg`));
+  const note = photoDescription(options.description);
+  if (note !== "") form.append("description", note);
 
   const response = await client.transport.request({
     method: "POST",
@@ -202,6 +220,20 @@ function imagePath(kind: "food" | "fridge", options: RecognizeImageOptions): str
   if (options.language !== undefined && options.language !== "") params.set("language", options.language);
   const query = params.toString();
   return query === "" ? `/v1/image/${kind}` : `/v1/image/${kind}?${query}`;
+}
+
+/**
+ * The note as it is sent: trimmed, and cut to {@link MAX_DESCRIPTION_CHARS}
+ * characters, counted as the server counts them and never through the
+ * middle of one. A value that is not text is no note.
+ */
+function photoDescription(description: unknown): string {
+  if (typeof description !== "string") return "";
+  const trimmed = description.trim();
+  if (trimmed.length <= MAX_DESCRIPTION_CHARS) return trimmed;
+  const characters = Array.from(trimmed);
+  if (characters.length <= MAX_DESCRIPTION_CHARS) return trimmed;
+  return characters.slice(0, MAX_DESCRIPTION_CHARS).join("").trim();
 }
 
 function decodeRecognition(body: JsonValue, status: number, requestId: string | null): JsonObject {

@@ -1,12 +1,13 @@
 /**
  * `POST /v1/image/food` and `POST /v1/image/fridge`: the photo goes out as
- * multipart, and FatSecret's numbers come back as Decimal.
+ * multipart, and the food's numbers come back as Decimal.
  */
 
 import { describe, expect, it } from "vitest";
 
 import { TrackCore } from "../src/client.js";
 import { Decimal } from "../src/decimal.js";
+import { MAX_DESCRIPTION_CHARS } from "../src/index.js";
 import type { FetchLike } from "../src/transport.js";
 
 const SECRET = `tc_sk_live_${"7kQ2mF4xT9bR3vN8pL5wC1yH6zJ0dG7sA4eU2iO9kM3"}`;
@@ -53,6 +54,77 @@ describe("image.food and image.fridge", () => {
     const fridge = await client.image.fridge(photo);
     expect(url).toContain("/v1/image/fridge");
     expect(fridge["items"]).toBeDefined();
+  });
+});
+
+describe("a photo's description", () => {
+  const photo = { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), filename: "meal.jpg", contentType: "image/jpeg" };
+
+  /** A client whose every request's form fields are recorded, the photo left out. */
+  function recording(): { client: TrackCore; forms: { url: string; fields: Record<string, string> }[] } {
+    const forms: { url: string; fields: Record<string, string> }[] = [];
+    const fetchImpl: FetchLike = async (input, init) => {
+      const form = init.body;
+      if (!(form instanceof FormData)) throw new Error("expected FormData");
+      if (!(form.get("image") instanceof Blob)) throw new Error("expected a file");
+      const fields: Record<string, string> = {};
+      form.forEach((value, key) => {
+        if (typeof value === "string") fields[key] = value;
+      });
+      forms.push({ url: String(input), fields });
+      return {
+        status: 200,
+        headers: new Headers({ "Content-Type": "application/json", "X-Request-Id": "req_test" }),
+        text: async () => RECOGNITION,
+      } as unknown as Response;
+    };
+    return { client: new TrackCore({ apiKey: SECRET, fetch: fetchImpl }), forms };
+  }
+
+  it("goes out as a form field beside the photo, on both routes", async () => {
+    const { client, forms } = recording();
+    await client.image.food(photo, { description: "  turkey burger, about 150 g of fries\n" });
+    await client.image.fridge(photo, { description: "top shelf is all dairy", region: "GB" });
+    expect(forms[0]?.fields).toEqual({ description: "turkey burger, about 150 g of fries" });
+    // A note is never put in the address.
+    expect(forms[0]?.url.endsWith("/v1/image/food")).toBe(true);
+    expect(forms[1]?.fields).toEqual({ description: "top shelf is all dairy" });
+    expect(forms[1]?.url.endsWith("/v1/image/fridge?region=GB")).toBe(true);
+  });
+
+  it("is left out when there is none", async () => {
+    const { client, forms } = recording();
+    await client.image.food(photo);
+    await client.image.food(photo, { description: undefined });
+    await client.image.food(photo, { description: "" });
+    await client.image.food(photo, { description: " \t\n " });
+    await client.image.food(photo, { description: 42 as unknown as string });
+    expect(forms).toHaveLength(5);
+    for (const form of forms) expect(form.fields).toEqual({});
+  });
+
+  it("is cut to 500 characters, never through the middle of one", async () => {
+    const { client, forms } = recording();
+    expect(MAX_DESCRIPTION_CHARS).toBe(500);
+    await client.image.food(photo, { description: "a".repeat(500) });
+    await client.image.food(photo, { description: "a".repeat(501) });
+    // 🍔 is one character and two UTF-16 units: 500 of them are sent whole.
+    await client.image.food(photo, { description: "🍔".repeat(500) });
+    await client.image.food(photo, { description: "🍔".repeat(700) });
+    await client.image.food(photo, { description: `${"a".repeat(499)} ${"b".repeat(50)}` });
+    expect(forms[0]?.fields["description"]).toBe("a".repeat(500));
+    expect(forms[1]?.fields["description"]).toBe("a".repeat(500));
+    expect(forms[2]?.fields["description"]).toBe("🍔".repeat(500));
+    expect(forms[3]?.fields["description"]).toBe("🍔".repeat(500));
+    expect(forms[4]?.fields["description"]).toBe("a".repeat(499));
+  });
+
+  it("goes with every photo of a several-photo scan", async () => {
+    const { client, forms } = recording();
+    const meal = await client.image.foodPhotos([photo, photo, photo], { description: "one meal, three angles" });
+    expect(meal.failed).toBe(0);
+    expect(forms).toHaveLength(3);
+    for (const form of forms) expect(form.fields).toEqual({ description: "one meal, three angles" });
   });
 });
 

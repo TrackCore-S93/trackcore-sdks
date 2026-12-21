@@ -13,6 +13,8 @@ final class _PhotoServer implements TrackCoreHttpAdapter {
 
   final ({int status, String body, int delayMs}) Function(int photo) answer;
   final List<({int photo, String path, Map<String, String> query, String contentType})> seen = [];
+  /// The description each request carried, in arrival order. Null for none.
+  final List<String?> notes = [];
   int _inFlight = 0;
   int peak = 0;
 
@@ -34,6 +36,7 @@ final class _PhotoServer implements TrackCoreHttpAdapter {
     final head = latin1.decode(body.sublist(0, body.length < 200 ? body.length : 200));
     contentType = RegExp(r'Content-Type: (\S+)').firstMatch(head)?.group(1) ?? '';
     seen.add((photo: photo, path: request.uri.path, query: request.uri.queryParameters, contentType: contentType));
+    notes.add(_form(request).description);
     _inFlight++;
     if (_inFlight > peak) peak = _inFlight;
     final reply = answer(photo);
@@ -48,6 +51,27 @@ final class _PhotoServer implements TrackCoreHttpAdapter {
 
   @override
   void close() {}
+}
+
+/// The parts of a multipart body as a server reads them: split on the
+/// boundary the request's own Content-Type names.
+({Uint8List photo, String? description}) _form(TrackCoreRawRequest request) {
+  final type = request.headers.entries.firstWhere((h) => h.key.toLowerCase() == 'content-type').value;
+  final boundary = RegExp(r'boundary=(\S+)').firstMatch(type)!.group(1)!;
+  final body = latin1.decode(request.body!);
+  final parts = body.split('--$boundary');
+  expect(parts.first, isEmpty);
+  expect(parts.last, '--\r\n');
+  Uint8List? photo;
+  String? description;
+  for (final part in parts.sublist(1, parts.length - 1)) {
+    final split = part.indexOf('\r\n\r\n');
+    final head = part.substring(0, split);
+    final value = part.substring(split + 4, part.length - 2);
+    if (head.contains('name="image"')) photo = Uint8List.fromList(latin1.encode(value));
+    if (head.contains('name="description"')) description = utf8.decode(latin1.encode(value));
+  }
+  return (photo: photo!, description: description);
 }
 
 Uint8List _jpeg(int n) => Uint8List.fromList([0xff, 0xd8, 0xff, n]);
@@ -112,6 +136,83 @@ void main() {
 
     await client.image.fridge(Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9]));
     expect(adapter.sent.single.uri.path, '/v1/image/fridge');
+  });
+
+  group('a description', () {
+    final photo = Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9]);
+    const found = '{"status":"ok","result_kind":"plated_portions","items":[]}';
+
+    ({TrackCoreClient client, FakeAdapter adapter}) recording(int calls) {
+      final adapter = FakeAdapter([for (var i = 0; i < calls; i++) FakeReply.json(200, found)]);
+      final client = TrackCoreClient.publishable(publishableKey: testPublishableKey, httpAdapter: adapter);
+      addTearDown(client.close);
+      return (client: client, adapter: adapter);
+    }
+
+    test('goes out as a form field beside the photo, on both routes', () async {
+      final (:client, :adapter) = recording(2);
+      await client.image.food(photo, description: '  turkey burger, about 150 g of fries\n');
+      await client.image.fridge(photo, description: 'top shelf is all dairy', region: 'GB');
+
+      final meal = _form(adapter.sent[0]);
+      expect(meal.description, 'turkey burger, about 150 g of fries');
+      expect(meal.photo, photo);
+      // A note is never put in the address.
+      expect(adapter.sent[0].uri.path, '/v1/image/food');
+      expect(adapter.sent[0].uri.hasQuery, isFalse);
+      final fridge = _form(adapter.sent[1]);
+      expect(fridge.description, 'top shelf is all dairy');
+      expect(fridge.photo, photo);
+      expect(adapter.sent[1].uri.queryParameters, {'region': 'GB'});
+    });
+
+    test('is left out when there is none', () async {
+      final (:client, :adapter) = recording(3);
+      await client.image.food(photo);
+      await client.image.food(photo, description: '');
+      await client.image.food(photo, description: ' \t\n ');
+      for (final sent in adapter.sent) {
+        expect(_form(sent).description, isNull);
+        expect(_form(sent).photo, photo);
+        expect(latin1.decode(sent.body!), isNot(contains('description')));
+      }
+    });
+
+    test('is cut to 500 characters, never through the middle of one', () async {
+      final (:client, :adapter) = recording(5);
+      expect(TrackCoreImageApi.maxDescriptionChars, 500);
+      await client.image.food(photo, description: 'a' * 500);
+      await client.image.food(photo, description: 'a' * 501);
+      // 🍔 is one character and two UTF-16 units: 500 of them are sent whole.
+      await client.image.food(photo, description: '🍔' * 500);
+      await client.image.food(photo, description: '🍔' * 700);
+      await client.image.food(photo, description: '${'a' * 499} ${'b' * 50}');
+      expect(_form(adapter.sent[0]).description, 'a' * 500);
+      expect(_form(adapter.sent[1]).description, 'a' * 500);
+      expect(_form(adapter.sent[2]).description, '🍔' * 500);
+      expect(_form(adapter.sent[3]).description, '🍔' * 500);
+      expect(_form(adapter.sent[4]).description, 'a' * 499);
+      for (final sent in adapter.sent) {
+        expect(_form(sent).photo, photo);
+      }
+    });
+
+    test('cannot end the form early, whatever the user typed', () async {
+      final (:client, :adapter) = recording(1);
+      const note = 'rice\r\n--trackcore-image--\r\nand --trackcore-image-x beans';
+      await client.image.food(photo, description: note);
+      final form = _form(adapter.sent.single);
+      expect(form.description, note);
+      expect(form.photo, photo);
+    });
+
+    test('goes with every photo of a several-photo scan', () async {
+      final server = _PhotoServer((n) => (status: 200, body: _found('food-$n'), delayMs: 1));
+      final client = _client(server);
+      await client.image.foodPhotos([_jpeg(0), _png(1)], description: 'one meal, two angles');
+      await client.image.fridgePhotos([_jpeg(2)], description: 'the door shelf');
+      expect(server.notes, ['one meal, two angles', 'one meal, two angles', 'the door shelf']);
+    });
   });
 
   group('foodPhotos and fridgePhotos', () {

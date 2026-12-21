@@ -181,15 +181,21 @@ Future<Map<String, Object?>?> captureLabel({
 
 /// Picks a meal photo and sends it to Food Scan.
 ///
-/// The photo is kept near 512 pixels on the long side so it fits FatSecret's
-/// size limit. Returns null when the user cancels. A photo that is not JPEG
-/// or PNG is refused before a request is sent.
+/// The photo is kept near 512 pixels on the long side, which is all
+/// recognition needs. Returns null when the user cancels. A photo that is
+/// not JPEG or PNG is refused before a request is sent.
+///
+/// [description] is the user's own note about the photo, such as "turkey
+/// burger, about 150 g of fries". It is optional and a hint only: it is
+/// used where it fits what the photo shows. Only the first 500 characters
+/// are used.
 Future<Map<String, Object?>?> captureFood({
   required TrackCoreClient client,
   required TrackCoreLabelSource source,
   TrackCoreLabelPhotos? photos,
   String? region,
   String? language,
+  String? description,
 }) async {
   final photo = await (photos ?? ImagePickerLabelPhotos()).pick(
     source,
@@ -204,18 +210,21 @@ Future<Map<String, Object?>?> captureFood({
     contentType: typed.contentType,
     region: region,
     language: language,
+    description: description,
   );
 }
 
 /// Picks a fridge photo and sends it to FridgeAI.
 ///
-/// Same capture as [captureFood]. The route is `POST /v1/image/fridge`.
+/// Same capture as [captureFood], [description] included. The route is
+/// `POST /v1/image/fridge`.
 Future<Map<String, Object?>?> captureFridge({
   required TrackCoreClient client,
   required TrackCoreLabelSource source,
   TrackCoreLabelPhotos? photos,
   String? region,
   String? language,
+  String? description,
 }) async {
   final photo = await (photos ?? ImagePickerLabelPhotos()).pick(
     source,
@@ -230,6 +239,7 @@ Future<Map<String, Object?>?> captureFridge({
     contentType: typed.contentType,
     region: region,
     language: language,
+    description: description,
   );
 }
 
@@ -238,7 +248,8 @@ Future<Map<String, Object?>?> captureFridge({
 ///
 /// Returns the core client's `image.foodPhotos` result, or null when the
 /// user cancels. Each photo is its own metered scan. [limit] is how many
-/// photos the user may choose, 1 to 10.
+/// photos the user may choose, 1 to 10. [description] is the user's note
+/// about the whole meal, and goes with every photo.
 ///
 /// The gallery is the only source: a camera takes one photo at a time, so
 /// an app that shoots several collects them itself and calls
@@ -250,10 +261,11 @@ Future<PhotosRecognition?> captureFoodPhotos({
   int limit = TrackCoreImageApi.maxPhotosPerCall,
   String? region,
   String? language,
+  String? description,
 }) async {
   final picked = await _pickMany(photos, limit);
   if (picked == null) return null;
-  return client.image.foodPhotos(picked, region: region, language: language);
+  return client.image.foodPhotos(picked, region: region, language: language, description: description);
 }
 
 /// Several fridge photos from the gallery, scanned as one fridge.
@@ -266,10 +278,11 @@ Future<PhotosRecognition?> captureFridgePhotos({
   int limit = TrackCoreImageApi.maxPhotosPerCall,
   String? region,
   String? language,
+  String? description,
 }) async {
   final picked = await _pickMany(photos, limit);
   if (picked == null) return null;
-  return client.image.fridgePhotos(picked, region: region, language: language);
+  return client.image.fridgePhotos(picked, region: region, language: language, description: description);
 }
 
 Future<List<Uint8List>?> _pickMany(TrackCoreGalleryPhotos? photos, int limit) async {

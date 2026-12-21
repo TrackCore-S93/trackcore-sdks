@@ -6,6 +6,28 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.16.0] - 2026-12-21
+
+### Added
+
+- A note with a meal or fridge photo. `image.food`, `image.fridge`,
+  `image.foodPhotos` and `image.fridgePhotos` take an optional `description`:
+  the user's own words about the photo, such as "turkey burger, about 150 g
+  of fries, cooked in butter". It is a hint. Recognition decides what is in
+  the photo first and uses the note where it fits: to name a food more
+  exactly, to add what a photo cannot show, or to set an amount. Only the
+  first `TrackCoreImageApi.maxDescriptionChars` (500) characters are used; a
+  longer note is cut, never refused. With several photos the note goes with
+  each one.
+
+### Changed
+
+- Food Scan and FridgeAI are recognised by TrackCore's own food scanner. The
+  calls and the shape of their results are the same. `confidence` on an item
+  is now a number, `label` is what the photo showed, and a food the catalog
+  does not have is left out. `region` and `language` are still accepted and
+  no longer change the result.
+
 ## [0.15.0] - 2026-12-21
 
 ### Added

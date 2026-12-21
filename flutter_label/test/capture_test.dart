@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -86,6 +87,40 @@ void main() {
     expect(result, isNotNull);
     expect(adapter.sent.single.uri.path, '/v1/image/food');
     expect(adapter.sent.single.uri.queryParameters['region'], 'US');
+  });
+
+  test("the user's note about the photo is sent with it", () async {
+    final adapter = _RecordingAdapter(
+      statusCode: 200,
+      body: '{"status":"ok","result_kind":"plated_portions","items":[]}',
+    );
+    final client = TrackCoreClient.publishable(
+      publishableKey: 'tc_pk_test_${'a' * 40}',
+      httpAdapter: adapter,
+    );
+    addTearDown(client.close);
+    final picked = _Fixed(Uint8List.fromList([0xff, 0xd8, 0xff, 0xd9]));
+
+    await captureFood(
+      client: client,
+      source: TrackCoreLabelSource.camera,
+      photos: picked,
+      description: 'turkey burger, about 150 g of fries',
+    );
+    await captureFridge(
+      client: client,
+      source: TrackCoreLabelSource.gallery,
+      photos: picked,
+      description: 'top shelf is all dairy',
+    );
+    await captureFood(client: client, source: TrackCoreLabelSource.camera, photos: picked);
+
+    String body(int at) => latin1.decode(adapter.sent[at].body!);
+    expect(adapter.sent[0].uri.path, '/v1/image/food');
+    expect(body(0), contains('name="description"\r\n\r\nturkey burger, about 150 g of fries\r\n--'));
+    expect(adapter.sent[1].uri.path, '/v1/image/fridge');
+    expect(body(1), contains('name="description"\r\n\r\ntop shelf is all dairy\r\n--'));
+    expect(body(2), isNot(contains('description')));
   });
 
   test('a photo that is not jpeg or png is not sent', () async {

@@ -155,6 +155,15 @@ describe("captureFood and captureFridge", () => {
     expect(client.sent[0]).toEqual({ route: "food", image: { bytes: JPEG, filename: "food.jpg", contentType: "image/jpeg" }, options: { filename: "food.jpg", contentType: "image/jpeg", region: "GB", language: "en" } });
   });
 
+  it("passes the user's note about the photo on, for a meal and for a fridge", async () => {
+    const client = clientSpy();
+    const picker = pickerOf({ bytes: JPEG, filename: "a.jpg", contentType: "image/jpeg" });
+    await captureFood({ client, source: "camera", picker, description: "turkey burger, about 150 g of fries" });
+    await captureFridge({ client, source: "gallery", picker, description: "top shelf is all dairy" });
+    expect(client.sent[0]?.options).toEqual({ filename: "food.jpg", contentType: "image/jpeg", description: "turkey burger, about 150 g of fries" });
+    expect(client.sent[1]?.options).toEqual({ filename: "fridge.jpg", contentType: "image/jpeg", description: "top shelf is all dairy" });
+  });
+
   it("posts a png to the fridge route", async () => {
     const client = clientSpy();
     await captureFridge({ client, source: "gallery", picker: pickerOf({ bytes: PNG, filename: "x.png", contentType: "image/png" }) });
@@ -222,6 +231,12 @@ describe("captureFoodPhotos and captureFridgePhotos", () => {
     ]);
     expect(client.batches[0]?.options).toEqual({ region: "GB", language: undefined });
     expect(result).toMatchObject({ status: "ok", failed: 0 });
+  });
+
+  it("passes the user's note on with several photos", async () => {
+    const client = manyClient();
+    await captureFoodPhotos({ client, picker: manyPicker([jpeg("IMG_1.JPG")]), description: "one meal, two angles" });
+    expect(client.batches[0]?.options).toEqual({ description: "one meal, two angles" });
   });
 
   it("lets the user choose up to ten by default, and sends the fridge route", async () => {
