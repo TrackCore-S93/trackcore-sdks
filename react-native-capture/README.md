@@ -19,7 +19,7 @@ const meal = await captureFood({ client, source: "gallery", region: "GB" });
 const contents = await captureFridge({ client, source: "camera" });
 ```
 
-A meal or a fridge photo can carry the user's own note about it. It is
+From 0.3.0 a meal or a fridge photo can carry the user's own note about it. It is
 optional and a hint only: it is used where it fits what the photo shows, to
 name a food more exactly, to add what a photo cannot show, or to set an
 amount. Only the first 500 characters are used. It needs
@@ -68,7 +68,7 @@ build step. It and the core are installed from the tarball on their release.
 
 ```sh
 npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.15.0/trackcore-react-native-0.15.0.tgz
-npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-capture-v0.2.0/trackcore-react-native-capture-0.2.0.tgz
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-capture-v0.3.0/trackcore-react-native-capture-0.3.0.tgz
 npm install react-native-image-picker
 ```
 
