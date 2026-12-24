@@ -324,10 +324,11 @@ export interface Food {
   /** `null` for an unbranded food. Upstream sends `""`; that is absence. */
   readonly brand: string | null;
   /**
-   * An `https` link to a photo of the food, or `null`. Only a food the end
-   * user made can carry one, set by `foods.custom.create` or
-   * `foods.custom.update`; a catalogue food is always `null`. A link only:
-   * whoever created the food hosts the photo.
+   * An `https` link to a picture of the food, or `null`. A catalogue food
+   * carries the picture the catalogue chose for that kind of food: a small
+   * JPEG at a public address that does not change. A food the end user made
+   * carries the link set by `foods.custom.create` or `foods.custom.update`.
+   * A link only: TrackCore stores no image. Keep a placeholder for `null`.
    */
   readonly image_url: string | null;
   readonly servings: readonly Serving[];

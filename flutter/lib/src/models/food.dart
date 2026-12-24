@@ -613,12 +613,13 @@ final class Food {
   /// Never `''`: upstream sends an empty string and that is absence.
   final String? brand;
 
-  /// An `https` link to a photo of the food, or `null`.
+  /// An `https` link to a picture of the food, or `null`.
   ///
-  /// Only a food the end user made can carry one, set by
-  /// `ownFoods.createCustom` or `ownFoods.updateCustom`; a catalogue food is
-  /// always `null`. A link only: whoever created the food hosts the photo, and
-  /// TrackCore returns the address exactly as it was given.
+  /// A catalogue food carries the picture the catalogue chose for that kind
+  /// of food: a small JPEG at a public address that does not change. A food
+  /// the end user made carries the link set by `ownFoods.createCustom` or
+  /// `ownFoods.updateCustom`, exactly as it was given. A link only: TrackCore
+  /// stores no image. Keep a placeholder for `null`.
   final String? imageUrl;
 
   /// **Every** portion the provider publishes (DM-S1).
