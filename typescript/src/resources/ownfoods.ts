@@ -2,6 +2,7 @@ import type { Decimal } from "../decimal.js";
 import { decodeDeletionReceipt, decodeFood } from "../decode.js";
 import { ValidationError } from "../errors.js";
 import type { HasTransport } from "./foods";
+import type { LabelImage } from "./label.js";
 import type { Food, DeletionReceipt } from "../models";
 
 /**
@@ -23,7 +24,157 @@ import type { Food, DeletionReceipt } from "../models";
  * Scale is kept exactly: send `12.400` and `12.400` comes back, because you may
  * have meant three decimal places. A nutrient sent as `null` stays null and
  * never becomes `0`; one you omit is absent, which means "not modelled here".
+ *
+ * # Photos
+ *
+ * Pass the photo file as `image` and TrackCore keeps it: no storage of your
+ * own. The food comes back with `image_url` (long side at most 1024 px) and
+ * `image_small_url` (at most 512 px, to show first or in a list). Or pass
+ * `imageUrl`, a link to a photo you host. Never both.
  */
+
+/**
+ * A photo of one of the end user's own foods: a `Blob` or `File` from a
+ * picker, or the bytes of the file.
+ *
+ * JPEG, PNG, WebP, GIF, BMP or TIFF, up to {@link MAX_FOOD_IMAGE_BYTES}. A
+ * HEIC or AVIF file is refused by the server (`415`, reason
+ * `food_image_format_unsupported`): have the picker give you a JPEG. The
+ * server resizes the photo, so it does not need to be made smaller first.
+ */
+export type FoodImage = LabelImage;
+
+/** The largest photo the server accepts for a food: 10 MiB. */
+export const MAX_FOOD_IMAGE_BYTES = 10 * 1024 * 1024;
+
+export interface UploadFoodImageOptions {
+  readonly signal?: AbortSignal | undefined;
+  /** Per-attempt budget. A photo is slower to send than JSON. Default 30s. */
+  readonly timeoutMs?: number | undefined;
+  /**
+   * What the file is, such as `"image/png"`. A label only: the server reads
+   * the format from the file itself.
+   */
+  readonly contentType?: string | undefined;
+}
+
+/**
+ * `PUT /v1/foods/custom/{food_id}/image` — upload the photo of a custom food
+ * or a recipe. Returns the food with `image_url` and `image_small_url` set.
+ *
+ * Uploading again replaces the photo; the old one is deleted by the server.
+ * The links are public and never change what they show, so cache them freely:
+ * a new photo gets new links.
+ *
+ * What the server answers when it cannot take the photo, by `reason`:
+ * `food_image_format_unsupported` (`415`, a HEIC or AVIF file),
+ * `food_image_unreadable` (`400`, not a picture), `image_too_many_pixels`
+ * (`413`), or `413 image_too_large` with no reason for a file over
+ * {@link MAX_FOOD_IMAGE_BYTES}. `502 upstream_unavailable` with
+ * `fields.upstream` `"storage"` means the photo could not be stored and the
+ * same call can be made again; the food is unchanged.
+ *
+ * The photo is the request body, as it is. Not a form: React Native cannot
+ * make a `Blob` from bytes, so a form built from `{ bytes }` cannot be sent
+ * there, and a body of bytes can be sent everywhere.
+ */
+export async function uploadFoodImage(
+  client: HasTransport,
+  foodId: string,
+  image: FoodImage,
+  options: UploadFoodImageOptions = {},
+): Promise<Food> {
+  if (foodId === "") {
+    throw new ValidationError("foodId", "uploadFoodImage: a food id is required");
+  }
+  const photo = foodImageBody(image, options);
+  if (photo.size === 0) {
+    throw new ValidationError("image", "uploadFoodImage: the photo is empty");
+  }
+  const response = await client.transport.request({
+    method: "PUT",
+    path: `/v1/foods/custom/${encodeURIComponent(foodId)}/image`,
+    rawBody: photo.body,
+    headers: { "Content-Type": photo.contentType },
+    timeoutMs: options.timeoutMs ?? 30_000,
+    signal: options.signal,
+  });
+  return decodeFood(response.body);
+}
+
+/**
+ * Removes the photo of a custom food or a recipe: `PATCH
+ * /v1/foods/custom/{food_id}` with `image_url: null`. A photo TrackCore
+ * stored is deleted; a link you host is only forgotten.
+ */
+export async function removeFoodImage(
+  client: HasTransport,
+  foodId: string,
+  options?: { readonly signal?: AbortSignal | undefined },
+): Promise<Food> {
+  if (foodId === "") {
+    throw new ValidationError("foodId", "removeFoodImage: a food id is required");
+  }
+  const response = await client.transport.request({
+    method: "PATCH",
+    path: `/v1/foods/custom/${encodeURIComponent(foodId)}`,
+    body: { image_url: null },
+    signal: options?.signal,
+  });
+  return decodeFood(response.body);
+}
+
+/** The photo as a request body: the Blob itself, or the bytes. */
+function foodImageBody(
+  image: FoodImage,
+  options: UploadFoodImageOptions,
+): { body: Blob | Uint8Array<ArrayBuffer>; size: number; contentType: string } {
+  if (image instanceof Blob) {
+    const type = options.contentType ?? (image.type !== "" ? image.type : undefined);
+    return { body: image, size: image.size, contentType: type ?? "application/octet-stream" };
+  }
+  if (image === null || typeof image !== "object" || !(image.bytes instanceof Uint8Array)) {
+    throw new ValidationError("image", "a photo is a Blob, or { bytes: Uint8Array }");
+  }
+  // A copy: exactly the photo's bytes, whatever larger buffer the view sat on.
+  const bytes = image.bytes.slice();
+  return {
+    body: bytes,
+    size: bytes.byteLength,
+    contentType: options.contentType ?? image.contentType ?? "application/octet-stream",
+  };
+}
+
+/** `image` and `imageUrl` are two ways to say the same thing; one call takes one. */
+function onePhoto(call: string, image: FoodImage | undefined, imageUrl: string | null | undefined): void {
+  if (image !== undefined && imageUrl !== undefined && imageUrl !== null) {
+    throw new ValidationError("image", `${call}: pass an image or an imageUrl, not both`);
+  }
+}
+
+/**
+ * Puts a photo on a food that was just created. If the photo cannot be
+ * stored the food is removed again, so a create either gives the food with
+ * its photo or nothing, and trying again cannot leave two of them.
+ */
+async function withFirstPhoto(
+  client: HasTransport,
+  created: Food,
+  image: FoodImage,
+  signal: AbortSignal | undefined,
+): Promise<Food> {
+  try {
+    return await uploadFoodImage(client, created.food_id, image, { signal });
+  } catch (error) {
+    try {
+      // Not on the caller's signal: an aborted call must still clean up.
+      await deleteCustomFood(client, created.food_id);
+    } catch {
+      // The upload's error is the one the caller needs.
+    }
+    throw error;
+  }
+}
 
 export interface CustomServing {
   /**
@@ -51,9 +202,16 @@ export interface CreateCustomFoodParams {
   readonly name: string;
   readonly brand?: string | null | undefined;
   /**
-   * An `https` link to a photo of the food, hosted by you. TrackCore keeps the
-   * link and returns it as `food.image_url`; it stores no image and never
-   * fetches this one. Anything else is `400 food_image_url_invalid`.
+   * The photo file. TrackCore stores it and the food comes back with
+   * `image_url` and `image_small_url`. The food is created first and the
+   * photo is sent second; if the photo cannot be stored the food is removed
+   * again and the error is thrown. See {@link uploadFoodImage} for the errors.
+   */
+  readonly image?: FoodImage | undefined;
+  /**
+   * An `https` link to a photo of the food, hosted by you, in place of
+   * `image`. TrackCore keeps the link and returns it as `food.image_url`; it
+   * never fetches it. Anything else is `400 food_image_url_invalid`.
    */
   readonly imageUrl?: string | null | undefined;
   readonly servings: readonly CustomServing[];
@@ -73,6 +231,7 @@ export async function createCustomFood(
   client: HasTransport,
   params: CreateCustomFoodParams,
 ): Promise<Food> {
+  onePhoto("createCustomFood", params.image, params.imageUrl);
   const response = await client.transport.request({
     method: "POST",
     path: "/v1/foods/custom",
@@ -85,7 +244,9 @@ export async function createCustomFood(
     },
     signal: params.signal,
   });
-  return decodeFood(response.body);
+  const food = decodeFood(response.body);
+  if (params.image === undefined) return food;
+  return withFirstPhoto(client, food, params.image, params.signal);
 }
 
 /** One serving as the API reads it. A key left `undefined` is not sent. */
@@ -108,7 +269,16 @@ export interface UpdateCustomFoodParams {
   readonly name?: string | undefined;
   /** `null` removes the brand. Left out, the brand is not touched. */
   readonly brand?: string | null | undefined;
-  /** `null` removes the photo. Left out, the photo is not touched. */
+  /**
+   * A new photo file. TrackCore stores it and deletes the one it replaces.
+   * Any other change in the same call is applied first; the photo is sent
+   * second.
+   */
+  readonly image?: FoodImage | undefined;
+  /**
+   * A link to a photo you host, in place of `image`. `null` removes the
+   * photo. Left out, the photo is not touched.
+   */
   readonly imageUrl?: string | null | undefined;
   /**
    * **The whole list, in the order to show it.** It replaces the list the food
@@ -133,12 +303,12 @@ export interface UpdateCustomFoodParams {
  * entry stores a copy of the food (P-002). A recipe that uses the food keeps
  * the nutrition it was computed with.
  *
- * Given a recipe's id it renames the recipe: `name` and `brand` are applied
- * and the recipe keeps its id, its ingredients and its nutrition. `servings`,
- * `defaultServingId` and `imageUrl` are refused for a recipe
- * (`400 recipe_not_editable`, with `parameter` naming the one refused), and
- * nothing in that call is applied. {@link updateRecipe} is the same call with
- * only the two keys a recipe takes.
+ * Given a recipe's id it changes the recipe's `name`, `brand` and photo, and
+ * the recipe keeps its id, its ingredients and its nutrition. `servings` and
+ * `defaultServingId` are refused for a recipe (`400 recipe_not_editable`,
+ * with `parameter` naming the one refused), and nothing in that call is
+ * applied. {@link updateRecipe} is the same call with only the keys a recipe
+ * takes.
  */
 export async function updateCustomFood(
   client: HasTransport,
@@ -148,6 +318,7 @@ export async function updateCustomFood(
   if (foodId === "") {
     throw new ValidationError("foodId", "updateCustomFood: a food id is required");
   }
+  onePhoto("updateCustomFood", params.image, params.imageUrl);
   // Built key by key, so a key that was not passed is not in the body at all.
   // `undefined` would be dropped by the encoder anyway; `null` must survive,
   // because it is how a brand or a photo is removed.
@@ -157,40 +328,65 @@ export async function updateCustomFood(
   if (params.imageUrl !== undefined) body["image_url"] = params.imageUrl;
   if (params.servings !== undefined) body["servings"] = params.servings.map(servingBody);
   if (params.defaultServingId !== undefined) body["default_serving_id"] = params.defaultServingId;
-  if (Object.keys(body).length === 0) {
+  return editOwnFood(client, "updateCustomFood", foodId, body, params.image, params.signal,
+    "Pass a name, a brand, an image, an imageUrl, servings or a defaultServingId.");
+}
+
+/** The edit both kinds of own food share: the JSON changes first, then the photo. */
+async function editOwnFood(
+  client: HasTransport,
+  call: string,
+  foodId: string,
+  body: Record<string, unknown>,
+  image: FoodImage | undefined,
+  signal: AbortSignal | undefined,
+  whatToPass: string,
+): Promise<Food> {
+  const changes = Object.keys(body).length > 0;
+  if (!changes && image === undefined) {
     // Caught here so it fails at the call site and not after a round trip.
     // The server's `400 custom_food_edit_empty` remains the authority.
-    throw new ValidationError(
-      "params",
-      "updateCustomFood: nothing to change. Pass a name, a brand, an imageUrl, servings or a defaultServingId.",
-    );
+    throw new ValidationError("params", `${call}: nothing to change. ${whatToPass}`);
   }
-  const response = await client.transport.request({
-    method: "PATCH",
-    path: `/v1/foods/custom/${encodeURIComponent(foodId)}`,
-    body,
-    signal: params.signal,
-  });
-  return decodeFood(response.body);
+  let food: Food | undefined;
+  if (changes) {
+    const response = await client.transport.request({
+      method: "PATCH",
+      path: `/v1/foods/custom/${encodeURIComponent(foodId)}`,
+      body,
+      signal,
+    });
+    food = decodeFood(response.body);
+  }
+  if (image !== undefined) return uploadFoodImage(client, foodId, image, { signal });
+  return food as Food;
 }
 
 export interface UpdateRecipeParams {
   readonly name?: string | undefined;
   /** `null` removes the brand. Left out, the brand is not touched. */
   readonly brand?: string | null | undefined;
+  /** A new photo file. TrackCore stores it and deletes the one it replaces. */
+  readonly image?: FoodImage | undefined;
+  /**
+   * A link to a photo you host, in place of `image`. `null` removes the
+   * photo. Left out, the photo is not touched.
+   */
+  readonly imageUrl?: string | null | undefined;
   readonly signal?: AbortSignal | undefined;
 }
 
 /**
- * `PATCH /v1/foods/custom/{food_id}` with a recipe's id — rename a recipe.
+ * `PATCH /v1/foods/custom/{food_id}` with a recipe's id — rename a recipe or
+ * change its photo.
  *
  * The recipe is renamed in place. Its `food_id` does not change, its
  * ingredients and nutrition are not touched or recomputed, and a favourite or
  * a diary entry that names it still finds it. So a saved meal is renamed with
  * this one call, not by creating a new recipe and deleting the old one.
  *
- * Only `name` and `brand` can be changed. A recipe's servings are computed
- * from its ingredients, and it carries no photo.
+ * Only `name`, `brand` and the photo can be changed. A recipe's servings are
+ * computed from its ingredients.
  */
 export async function updateRecipe(
   client: HasTransport,
@@ -200,19 +396,13 @@ export async function updateRecipe(
   if (foodId === "") {
     throw new ValidationError("foodId", "updateRecipe: a food id is required");
   }
+  onePhoto("updateRecipe", params.image, params.imageUrl);
   const body: Record<string, unknown> = {};
   if (params.name !== undefined) body["name"] = params.name;
   if (params.brand !== undefined) body["brand"] = params.brand;
-  if (Object.keys(body).length === 0) {
-    throw new ValidationError("params", "updateRecipe: nothing to change. Pass a name or a brand.");
-  }
-  const response = await client.transport.request({
-    method: "PATCH",
-    path: `/v1/foods/custom/${encodeURIComponent(foodId)}`,
-    body,
-    signal: params.signal,
-  });
-  return decodeFood(response.body);
+  if (params.imageUrl !== undefined) body["image_url"] = params.imageUrl;
+  return editOwnFood(client, "updateRecipe", foodId, body, params.image, params.signal,
+    "Pass a name, a brand, an image or an imageUrl.");
 }
 
 /**
@@ -220,6 +410,7 @@ export async function updateRecipe(
  *
  * Past diary entries that used it keep working: an entry stores a copy of the
  * food, not a reference (P-002). Deleting only stops it being logged again.
+ * A photo TrackCore stored for the food is deleted with it.
  */
 export async function deleteCustomFood(
   client: HasTransport,
@@ -245,6 +436,19 @@ export interface RecipeIngredient {
 export interface CreateRecipeParams {
   readonly name: string;
   readonly brand?: string | null | undefined;
+  /**
+   * The photo file. TrackCore stores it and the recipe comes back with
+   * `image_url` and `image_small_url`. The recipe is created first and the
+   * photo is sent second; if the photo cannot be stored the recipe is removed
+   * again and the error is thrown.
+   */
+  readonly image?: FoodImage | undefined;
+  /**
+   * An `https` link to a photo you host, in place of `image`. One that is
+   * not an `https` link is left out by the server, and the recipe is created
+   * with no photo.
+   */
+  readonly imageUrl?: string | null | undefined;
   /** The yield: "this makes 4". Per-serving nutrition is the total over this. */
   readonly recipeServings: number | string;
   readonly directions?: readonly string[] | undefined;
@@ -265,12 +469,14 @@ export interface CreateRecipeParams {
  * total counted fewer foods than the recipe has.
  */
 export async function createRecipe(client: HasTransport, params: CreateRecipeParams): Promise<Food> {
+  onePhoto("createRecipe", params.image, params.imageUrl);
   const response = await client.transport.request({
     method: "POST",
     path: "/v1/foods/recipes",
     body: {
       name: params.name,
       brand: params.brand ?? null,
+      image_url: params.imageUrl ?? undefined,
       recipe_servings: params.recipeServings,
       directions: params.directions,
       ingredients: params.ingredients.map((ingredient) => ({
@@ -282,5 +488,7 @@ export async function createRecipe(client: HasTransport, params: CreateRecipePar
     },
     signal: params.signal,
   });
-  return decodeFood(response.body);
+  const recipe = decodeFood(response.body);
+  if (params.image === undefined) return recipe;
+  return withFirstPhoto(client, recipe, params.image, params.signal);
 }

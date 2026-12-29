@@ -265,6 +265,22 @@
       "required_fields": []
     },
     {
+      "reason": "food_image_required",
+      "code": "invalid_request",
+      "status": 400,
+      "domain": "foods",
+      "message_template": "A photo is required: the multipart field `image`, or the photo itself as the request body.",
+      "required_fields": []
+    },
+    {
+      "reason": "food_image_unreadable",
+      "code": "invalid_request",
+      "status": 400,
+      "domain": "foods",
+      "message_template": "The photo could not be read; send a JPEG, PNG, WebP, GIF, BMP or TIFF.",
+      "required_fields": []
+    },
+    {
       "reason": "food_image_url_invalid",
       "code": "invalid_request",
       "status": 400,
@@ -576,7 +592,7 @@
       "code": "invalid_request",
       "status": 400,
       "domain": "foods",
-      "message_template": "A recipe's name and brand can be changed and nothing else: its servings are computed from its ingredients, and it carries no photo.",
+      "message_template": "A recipe's name, brand and photo can be changed and nothing else: its servings are computed from its ingredients.",
       "required_fields": []
     },
     {
@@ -854,6 +870,14 @@
       "status": 413,
       "domain": "image",
       "message_template": "The photo has too many pixels for the server to resize; resize it so its long side is at most 2048 pixels and send it again.",
+      "required_fields": []
+    },
+    {
+      "reason": "food_image_format_unsupported",
+      "code": "unsupported_image_format",
+      "status": 415,
+      "domain": "foods",
+      "message_template": "HEIC and AVIF photos are not accepted; send a JPEG, PNG, WebP, GIF, BMP or TIFF.",
       "required_fields": []
     },
     {

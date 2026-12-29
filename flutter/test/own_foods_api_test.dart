@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:trackcore/trackcore.dart';
@@ -19,6 +20,12 @@ const _food = '{"food_id":"tc_food_1","food_type":"custom_food","name":"Protein 
     '"energy_reconciliation":null,"tolerance_version":null,'
     '"provenance":{"source":"end_user","upstream_id":null,"upstream_version":null,"fields":{}},'
     '"updated_at":"2026-11-23T10:00:00Z","etag":"W/\\"abc\\""}';
+
+/// The same food after TrackCore stored a photo for it: two links.
+final _stored = _food.replaceFirst(
+    '"image_url":"https://cdn.example.com/bar.jpg",',
+    '"image_url":"https://files.example.com/my-foods/aa.jpg",'
+        '"image_small_url":"https://files.example.com/my-foods/aa_512.jpg",');
 
 TrackCoreClient _client(FakeAdapter adapter) {
   final client = TrackCoreClient.publishable(
@@ -168,6 +175,253 @@ void main() {
         () {
       final without = Food.fromJson(const {'food_id': 'tc_food_1', 'name': 'x'});
       expect(without.imageUrl, isNull);
+      expect(without.imageSmallUrl, isNull);
+    });
+  });
+
+  group('a food\'s photo, stored by TrackCore', () {
+    final photo = Uint8List.fromList([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+
+    test('uploadImage sends the file as it is and reads both links', () async {
+      final adapter = FakeAdapter([FakeReply.json(200, _stored)]);
+
+      final food = await _client(adapter).ownFoods.uploadImage('tc_food_1', photo);
+
+      final sent = adapter.sent.single;
+      expect(sent.method, 'PUT');
+      expect(sent.uri.path, '/v1/foods/custom/tc_food_1/image');
+      expect(sent.headers['content-type'], 'application/octet-stream');
+      expect(sent.body, photo);
+      expect(food.imageUrl, 'https://files.example.com/my-foods/aa.jpg');
+      expect(food.imageSmallUrl, 'https://files.example.com/my-foods/aa_512.jpg');
+    });
+
+    test('uploadImage refuses an empty photo and an empty id before sending',
+        () {
+      final adapter = FakeAdapter([]);
+      final own = _client(adapter).ownFoods;
+      expect(() => own.uploadImage('tc_food_1', Uint8List(0)), throwsArgumentError);
+      expect(() => own.uploadImage('', photo), throwsArgumentError);
+      expect(() => own.removeImage(''), throwsArgumentError);
+      expect(adapter.sent, isEmpty);
+    });
+
+    test('a photo the server cannot take is an exception with its reason',
+        () async {
+      final adapter = FakeAdapter([
+        FakeReply.json(
+            415,
+            '{"error":{"code":"unsupported_image_format","message":"This photo format is not supported.",'
+            '"request_id":"req_1","docs_url":"https://docs.example.com/e","retry_after_seconds":null,'
+            '"reason":"food_image_format_unsupported"}}'),
+      ]);
+
+      await expectLater(
+        _client(adapter).ownFoods.uploadImage('tc_food_1', photo),
+        throwsA(isA<TrackCoreApiException>()
+            .having((e) => e.httpStatus, 'httpStatus', 415)
+            .having((e) => e.reason, 'reason', 'food_image_format_unsupported')),
+      );
+    });
+
+    test('createCustom with a photo creates the food, then sends the photo',
+        () async {
+      final adapter = FakeAdapter(
+          [FakeReply.json(201, _food), FakeReply.json(200, _stored)]);
+
+      final food = await _client(adapter).ownFoods.createCustom(
+          name: 'Protein bar', image: photo, servings: [_serving]);
+
+      expect(adapter.sent.map((r) => '${r.method} ${r.uri.path}'), [
+        'POST /v1/foods/custom',
+        'PUT /v1/foods/custom/tc_food_1/image',
+      ]);
+      final created =
+          jsonDecode(utf8.decode(adapter.sent.first.body!)) as Map<String, Object?>;
+      expect(created.containsKey('image_url'), isFalse);
+      expect(adapter.sent.last.body, photo);
+      expect(food.imageSmallUrl, 'https://files.example.com/my-foods/aa_512.jpg');
+    });
+
+    test('createCustom removes the food again when its photo cannot be stored',
+        () async {
+      final adapter = FakeAdapter([
+        FakeReply.json(201, _food),
+        FakeReply.json(
+            502,
+            '{"error":{"code":"upstream_unavailable","message":"The photo could not be stored.",'
+            '"request_id":"req_2","docs_url":"https://docs.example.com/e","retry_after_seconds":null,'
+            '"upstream":"storage"}}'),
+        FakeReply.json(200,
+            '{"deleted":true,"food_id":"tc_food_1","request_id":"req_3"}'),
+      ]);
+
+      await expectLater(
+        _client(adapter)
+            .ownFoods
+            .createCustom(name: 'Protein bar', image: photo, servings: [_serving]),
+        throwsA(isA<TrackCoreApiException>()
+            .having((e) => e.httpStatus, 'httpStatus', 502)),
+      );
+      expect(adapter.sent.map((r) => '${r.method} ${r.uri.path}'), [
+        'POST /v1/foods/custom',
+        'PUT /v1/foods/custom/tc_food_1/image',
+        'DELETE /v1/foods/custom/tc_food_1',
+      ]);
+    });
+
+    test('updateCustom applies the other changes first, then the photo',
+        () async {
+      final adapter = FakeAdapter(
+          [FakeReply.json(200, _food), FakeReply.json(200, _stored)]);
+
+      final food = await _client(adapter)
+          .ownFoods
+          .updateCustom('tc_food_1', name: 'Protein bar', image: photo);
+
+      expect(adapter.sent.map((r) => '${r.method} ${r.uri.path}'), [
+        'PATCH /v1/foods/custom/tc_food_1',
+        'PUT /v1/foods/custom/tc_food_1/image',
+      ]);
+      expect(jsonDecode(utf8.decode(adapter.sent.first.body!)),
+          {'name': 'Protein bar'});
+      expect(food.imageUrl, 'https://files.example.com/my-foods/aa.jpg');
+    });
+
+    test('updateCustom with only a photo sends only the photo', () async {
+      final adapter = FakeAdapter([FakeReply.json(200, _stored)]);
+
+      await _client(adapter).ownFoods.updateCustom('tc_food_1', image: photo);
+
+      expect(adapter.sent.single.method, 'PUT');
+    });
+
+    test('a photo is said one way in one call', () {
+      final adapter = FakeAdapter([]);
+      final own = _client(adapter).ownFoods;
+      const link = 'https://cdn.example.com/1.jpg';
+      expect(
+          () => own.createCustom(
+              name: 'x', image: photo, imageUrl: link, servings: [_serving]),
+          throwsArgumentError);
+      expect(() => own.updateCustom('tc_food_1', image: photo, imageUrl: link),
+          throwsArgumentError);
+      expect(() => own.updateCustom('tc_food_1', image: photo, removeImage: true),
+          throwsArgumentError);
+      expect(() => own.updateRecipe('tc_food_1', image: photo, imageUrl: link),
+          throwsArgumentError);
+      expect(() => own.updateCustom('tc_food_1', image: Uint8List(0)),
+          throwsArgumentError);
+      expect(adapter.sent, isEmpty);
+    });
+
+    test('a read after a photo change is the food as it now is, not the cached one',
+        () async {
+      final adapter = FakeAdapter([
+        FakeReply.json(200, _food, headers: {'etag': 'W/"abc"'}),
+        FakeReply.json(200, _stored),
+        FakeReply.json(200, _stored, headers: {'etag': 'W/"def"'}),
+        FakeReply.json(200, _food),
+        FakeReply.json(200, _food, headers: {'etag': 'W/"ghi"'}),
+        FakeReply.json(200,
+            '{"deleted":true,"food_id":"tc_food_1","request_id":"req_3"}'),
+        FakeReply.json(200, _food, headers: {'etag': 'W/"jkl"'}),
+      ]);
+      final client = _client(adapter);
+
+      // Inside the cache's freshness window a second read makes no call.
+      await client.foods.get('tc_food_1');
+      await client.foods.get('tc_food_1');
+      expect(adapter.sent, hasLength(1));
+
+      await client.ownFoods.uploadImage('tc_food_1', photo);
+      final afterUpload = await client.foods.get('tc_food_1');
+      expect(afterUpload.imageUrl, 'https://files.example.com/my-foods/aa.jpg');
+
+      await client.ownFoods.updateCustom('tc_food_1', name: 'Protein bar');
+      await client.foods.get('tc_food_1');
+      await client.ownFoods.deleteCustom('tc_food_1');
+      await client.foods.get('tc_food_1');
+
+      expect(adapter.sent.map((r) => '${r.method} ${r.uri.path}'), [
+        'GET /v1/foods/tc_food_1',
+        'PUT /v1/foods/custom/tc_food_1/image',
+        'GET /v1/foods/tc_food_1',
+        'PATCH /v1/foods/custom/tc_food_1',
+        'GET /v1/foods/tc_food_1',
+        'DELETE /v1/foods/custom/tc_food_1',
+        'GET /v1/foods/tc_food_1',
+      ]);
+    });
+
+    test('removeImage clears the photo', () async {
+      final adapter = FakeAdapter([FakeReply.json(200, _food)]);
+
+      await _client(adapter).ownFoods.removeImage('tc_food_1');
+
+      final sent = adapter.sent.single;
+      expect(sent.method, 'PATCH');
+      expect(sent.uri.path, '/v1/foods/custom/tc_food_1');
+      expect(_sentBody(adapter), {'image_url': null});
+    });
+
+    test('a recipe takes a photo on create and on edit', () async {
+      final adapter = FakeAdapter([
+        FakeReply.json(201, _food),
+        FakeReply.json(200, _stored),
+        FakeReply.json(200, _stored),
+        FakeReply.json(200, _food),
+        FakeReply.json(201, _food),
+      ]);
+      final own = _client(adapter).ownFoods;
+      final ingredients = [
+        RecipeIngredient(
+            foodId: 'tc_food_9',
+            servingId: 'tc_srv_9_0',
+            quantity: TcDecimal.parse('1')),
+      ];
+
+      final made = await own.createRecipe(
+          name: 'Bowl',
+          recipeServings: TcDecimal.parse('2'),
+          ingredients: ingredients,
+          image: photo);
+      expect(made.imageSmallUrl, 'https://files.example.com/my-foods/aa_512.jpg');
+      await own.updateRecipe('tc_food_1', image: photo);
+      await own.updateRecipe('tc_food_1', removeImage: true);
+      await own.createRecipe(
+          name: 'Bowl',
+          recipeServings: TcDecimal.parse('2'),
+          ingredients: ingredients,
+          imageUrl: 'https://cdn.example.com/bowl.jpg');
+
+      expect(adapter.sent.map((r) => '${r.method} ${r.uri.path}'), [
+        'POST /v1/foods/recipes',
+        'PUT /v1/foods/custom/tc_food_1/image',
+        'PUT /v1/foods/custom/tc_food_1/image',
+        'PATCH /v1/foods/custom/tc_food_1',
+        'POST /v1/foods/recipes',
+      ]);
+      expect(jsonDecode(utf8.decode(adapter.sent[3].body!)), {'image_url': null});
+      final linked =
+          jsonDecode(utf8.decode(adapter.sent[4].body!)) as Map<String, Object?>;
+      expect(linked['image_url'], 'https://cdn.example.com/bowl.jpg');
+      final first =
+          jsonDecode(utf8.decode(adapter.sent[0].body!)) as Map<String, Object?>;
+      expect(first.containsKey('image_url'), isFalse);
+    });
+
+    test('a search result of the user\'s own foods carries both links', () {
+      final hit = OwnFoodSearchResult.fromJson(const {
+        'food_id': 'tc_food_1',
+        'food_type': 'custom_food',
+        'name': 'Protein bar',
+        'image_url': 'https://files.example.com/my-foods/aa.jpg',
+        'image_small_url': 'https://files.example.com/my-foods/aa_512.jpg',
+        'updated_at': '2026-12-28T10:00:00Z',
+      });
+      expect(hit.imageUrl, 'https://files.example.com/my-foods/aa.jpg');
+      expect(hit.imageSmallUrl, 'https://files.example.com/my-foods/aa_512.jpg');
     });
   });
 

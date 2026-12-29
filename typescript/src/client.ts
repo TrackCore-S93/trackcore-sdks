@@ -53,10 +53,14 @@ import {
   deleteCustomFood,
   createRecipe,
   updateRecipe,
+  uploadFoodImage,
+  removeFoodImage,
   type CreateCustomFoodParams,
   type UpdateCustomFoodParams,
   type CreateRecipeParams,
   type UpdateRecipeParams,
+  type FoodImage,
+  type UploadFoodImageOptions,
 } from "./resources/ownfoods.js";
 import { createSession, type CreateSessionParams } from "./resources/auth.js";
 import { eraseUser, type EraseUserOptions } from "./resources/users.js";
@@ -132,7 +136,7 @@ import type { JsonObject } from "./json.js";
 import type { AutocompleteResults, BarcodeLookup, BatchReadResult, Food, NlpResult, SearchResults } from "./models.js";
 
 /** The SDK version, stamped into the `User-Agent`. Kept in step with package.json. */
-export const VERSION = "0.15.0";
+export const VERSION = "0.16.0";
 
 /** Where the SDK points when neither `baseUrl` nor `TRACKCORE_BASE_URL` says otherwise. */
 export const DEFAULT_BASE_URL = "https://api.trackcore.app";
@@ -336,13 +340,28 @@ export class TrackCore {
       /** `DELETE /v1/foods/custom/{food_id}`. See {@link deleteCustomFood}. */
       delete: (foodId: string, options?: { signal?: AbortSignal }): Promise<DeletionReceipt> =>
         deleteCustomFood(this, foodId, options),
+      /**
+       * `PUT /v1/foods/custom/{food_id}/image`. Upload the food's photo;
+       * TrackCore stores it. See {@link uploadFoodImage}.
+       */
+      uploadImage: (foodId: string, image: FoodImage, options?: UploadFoodImageOptions): Promise<Food> =>
+        uploadFoodImage(this, foodId, image, options),
+      /** Remove the food's photo. See {@link removeFoodImage}. */
+      removeImage: (foodId: string, options?: { signal?: AbortSignal }): Promise<Food> =>
+        removeFoodImage(this, foodId, options),
     },
     /** `POST /v1/foods/recipes`. See {@link createRecipe}. */
     recipes: {
       create: (params: CreateRecipeParams): Promise<Food> => createRecipe(this, params),
-      /** Rename a recipe in place: its name and brand. See {@link updateRecipe}. */
+      /** Change a recipe in place: its name, brand and photo. See {@link updateRecipe}. */
       update: (foodId: string, params: UpdateRecipeParams): Promise<Food> =>
         updateRecipe(this, foodId, params),
+      /** Upload the recipe's photo; TrackCore stores it. See {@link uploadFoodImage}. */
+      uploadImage: (foodId: string, image: FoodImage, options?: UploadFoodImageOptions): Promise<Food> =>
+        uploadFoodImage(this, foodId, image, options),
+      /** Remove the recipe's photo. See {@link removeFoodImage}. */
+      removeImage: (foodId: string, options?: { signal?: AbortSignal }): Promise<Food> =>
+        removeFoodImage(this, foodId, options),
     },
   };
 

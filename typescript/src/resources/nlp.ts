@@ -9,6 +9,7 @@
 import type { TrackCore } from "../client.js";
 import { decodeNlpResult } from "../decode.js";
 import { ProtocolError } from "../errors.js";
+import { fileForm } from "../form.js";
 import type { JsonObject, JsonValue } from "../json.js";
 import type { CookingMethod, NlpResult } from "../models.js";
 import type { LabelImage } from "./label.js";
@@ -74,15 +75,20 @@ export async function searchSpeech(
   audio: LabelImage,
   options: SearchSpeechOptions = {},
 ): Promise<NlpResult> {
-  const form = new FormData();
-  const blob = audio instanceof Blob ? audio : audioBlob(audio.bytes, options.contentType ?? audio.contentType ?? "audio/wav");
   const filename = options.filename ?? (!(audio instanceof Blob) ? audio.filename : undefined) ?? "speech.wav";
-  form.append("audio", blob, filename.replace(/[\r\n"]/g, "").trim() || "speech.wav");
-  if (hasContext(options.context)) form.append("context", options.context);
+  const form = fileForm(
+    {
+      field: "audio",
+      file: audio,
+      contentType: options.contentType ?? (audio instanceof Blob ? undefined : audio.contentType) ?? "audio/wav",
+      filename: filename.replace(/[\r\n"]/g, "").trim() || "speech.wav",
+    },
+    hasContext(options.context) ? [["context", options.context]] : [],
+  );
   const response = await client.transport.request({
     method: "POST",
     path: "/v1/nlp",
-    rawBody: form,
+    ...form,
     ...queryOf(options),
     timeoutMs: options.timeoutMs ?? 30_000,
     ...(options.signal !== undefined ? { signal: options.signal } : {}),
@@ -122,9 +128,4 @@ function hasContext(context: string | undefined): context is string {
 
 function isObject(value: JsonValue): value is JsonObject {
   return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-function audioBlob(bytes: Uint8Array, type: string): Blob {
-  const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  return new Blob([copy as ArrayBuffer], { type });
 }

@@ -33,11 +33,109 @@ import '../models/food.dart';
 ///
 /// A nutrient you omit is absent, meaning "not modelled here" (DM-N8). One you
 /// send as null stays null and never becomes `0` (DM-N2).
+///
+/// ## Photos
+///
+/// Pass the bytes of the photo file as `image` and TrackCore keeps it: no
+/// storage of your own. The food comes back with `imageUrl` (long side at
+/// most 1024 px) and `imageSmallUrl` (at most 512 px, to show first or in a
+/// list). Or pass `imageUrl`, a link to a photo you host. Never both.
 final class TrackCoreOwnFoodApi {
   /// Wraps a transport. Created by `TrackCoreClient`.
   const TrackCoreOwnFoodApi(this._transport);
 
   final TrackCoreTransport _transport;
+
+  /// The largest photo the server accepts for a food: 10 MiB.
+  static const int maxImageBytes = 10 * 1024 * 1024;
+
+  /// `PUT /v1/foods/custom/{food_id}/image` — upload the photo of a custom
+  /// food or a recipe. Returns the food with `imageUrl` and `imageSmallUrl`.
+  ///
+  /// [bytes] is the photo file as it is: JPEG, PNG, WebP, GIF, BMP or TIFF,
+  /// up to [maxImageBytes]. The server resizes it, so a camera photo can be
+  /// sent as it is. Uploading again replaces the photo, and the server
+  /// deletes the old one. The links are public and never change what they
+  /// show, so they can be cached for good: a new photo gets new links.
+  ///
+  /// What the server answers when it cannot take the photo, as a
+  /// `TrackCoreApiException`, by `reason`: `food_image_format_unsupported`
+  /// (`415`, a HEIC or AVIF file: have the picker give you a JPEG),
+  /// `food_image_unreadable` (`400`, not a picture), `image_too_many_pixels`
+  /// (`413`), or `413 image_too_large` with no reason for a file over the
+  /// limit. `502 upstream_unavailable` means the photo could not be stored
+  /// and the same call can be made again; the food is unchanged.
+  ///
+  /// Throws [ArgumentError] for an empty [foodId] or an empty photo.
+  Future<Food> uploadImage(String foodId, Uint8List bytes) async {
+    if (foodId.isEmpty) {
+      throw ArgumentError.value(foodId, 'foodId', 'A food id is required');
+    }
+    if (bytes.isEmpty) {
+      throw ArgumentError.value(bytes, 'bytes', 'The photo is empty');
+    }
+    final result = await _changing(
+      foodId,
+      () => _transport.post(
+        '/v1/foods/custom/${Uri.encodeComponent(foodId)}/image',
+        method: 'PUT',
+        // The body is the photo. The server reads what it is from the bytes.
+        contentType: 'application/octet-stream',
+        body: bytes,
+        readTimeout: const Duration(seconds: 30),
+      ),
+    );
+    return Food.fromJson(result.body);
+  }
+
+  /// Runs a write to one of the end user's foods, then drops the copy of
+  /// that food `foods.get` may hold, so the next read is the food as it now
+  /// is. Dropped when the write fails too: a write that failed part-way may
+  /// still have changed the food.
+  Future<TransportResult> _changing(
+    String foodId,
+    Future<TransportResult> Function() write,
+  ) async {
+    try {
+      return await write();
+    } finally {
+      _transport.forget('/v1/foods/${Uri.encodeComponent(foodId)}');
+    }
+  }
+
+  /// Removes the photo of a custom food or a recipe. A photo TrackCore
+  /// stored is deleted; a link you host is only forgotten.
+  Future<Food> removeImage(String foodId) async {
+    if (foodId.isEmpty) {
+      throw ArgumentError.value(foodId, 'foodId', 'A food id is required');
+    }
+    final result = await _changing(
+      foodId,
+      () => _transport.post(
+        '/v1/foods/custom/${Uri.encodeComponent(foodId)}',
+        method: 'PATCH',
+        contentType: 'application/json',
+        body: _encode(<String, Object?>{'image_url': null}),
+      ),
+    );
+    return Food.fromJson(result.body);
+  }
+
+  /// Puts a photo on a food that was just created. If the photo cannot be
+  /// stored the food is removed again, so a create either gives the food
+  /// with its photo or nothing, and trying again cannot leave two of them.
+  Future<Food> _withFirstPhoto(Food created, Uint8List image) async {
+    try {
+      return await uploadImage(created.foodId, image);
+    } on Object {
+      try {
+        await deleteCustom(created.foodId);
+      } on Object {
+        // The upload's error is the one the caller needs.
+      }
+      rethrow;
+    }
+  }
 
   /// `POST /v1/foods/custom` — define a food of the end user's own.
   ///
@@ -46,9 +144,16 @@ final class TrackCoreOwnFoodApi {
   /// nutrition describes, never how many the end user ate (P-004) — and a
   /// nutrition map keyed by nutrient code.
   ///
-  /// [imageUrl] is an `https` link to a photo of the food that you host.
-  /// TrackCore keeps the link and returns it as `Food.imageUrl`; it stores no
-  /// image and never fetches this one.
+  /// [image] is the bytes of the photo file. TrackCore stores it and the
+  /// food comes back with `imageUrl` and `imageSmallUrl`. The food is created
+  /// first and the photo is sent second; if the photo cannot be stored the
+  /// food is removed again and the error is thrown. See [uploadImage] for
+  /// what is accepted.
+  ///
+  /// [imageUrl], in place of [image], is an `https` link to a photo of the
+  /// food that you host. TrackCore keeps the link and returns it as
+  /// `Food.imageUrl`; it never fetches it. Passing both throws
+  /// [ArgumentError].
   ///
   /// Leave [defaultServingId] out: the first serving is the default. A new
   /// food's servings get their ids when it is created, so there is no id to
@@ -59,9 +164,16 @@ final class TrackCoreOwnFoodApi {
     required String name,
     required List<CustomServing> servings,
     String? brand,
+    Uint8List? image,
     String? imageUrl,
     String? defaultServingId,
   }) async {
+    if (image != null && imageUrl != null) {
+      throw ArgumentError('Pass an image or an imageUrl, not both');
+    }
+    if (image != null && image.isEmpty) {
+      throw ArgumentError.value(image, 'image', 'The photo is empty');
+    }
     final result = await _transport.post(
       '/v1/foods/custom',
       contentType: 'application/json',
@@ -73,7 +185,8 @@ final class TrackCoreOwnFoodApi {
         'servings': servings.map((s) => s.toJson()).toList(growable: false),
       }),
     );
-    return Food.fromJson(result.body);
+    final food = Food.fromJson(result.body);
+    return image == null ? food : _withFirstPhoto(food, image);
   }
 
   /// `PATCH /v1/foods/custom/{food_id}` — change a custom food after it was
@@ -86,6 +199,11 @@ final class TrackCoreOwnFoodApi {
   /// because in Dart a `null` argument and an argument that was not passed
   /// are the same thing and only one of them should remove anything.
   ///
+  /// [image] is the bytes of a new photo file. TrackCore stores it and
+  /// deletes the one it replaces. Any other change in the same call is
+  /// applied first; the photo is sent second. [imageUrl] is a link to a
+  /// photo you host, in place of [image].
+  ///
   /// [servings] is **the whole list, in the order to show it**. A serving that
   /// carries the `servingId` it already has keeps that id; one without is new;
   /// one the food had that is not in the list is removed. [defaultServingId]
@@ -95,11 +213,11 @@ final class TrackCoreOwnFoodApi {
   /// entry stores a copy of the food (P-002). A recipe that uses the food
   /// keeps the nutrition it was computed with.
   ///
-  /// Given a recipe's id it renames the recipe: [name] and [brand] are
-  /// applied and the recipe keeps its id, its ingredients and its nutrition.
-  /// [servings], [defaultServingId] and [imageUrl] are refused for a recipe
+  /// Given a recipe's id it changes the recipe's [name], [brand] and photo,
+  /// and the recipe keeps its id, its ingredients and its nutrition.
+  /// [servings] and [defaultServingId] are refused for a recipe
   /// (`400 recipe_not_editable`, naming the one refused) and nothing in that
-  /// call is applied. [updateRecipe] is the same call with only the two a
+  /// call is applied. [updateRecipe] is the same call with only what a
   /// recipe takes.
   ///
   /// Throws [ArgumentError] when nothing is passed to change, or when a value
@@ -109,6 +227,7 @@ final class TrackCoreOwnFoodApi {
     String? name,
     String? brand,
     bool removeBrand = false,
+    Uint8List? image,
     String? imageUrl,
     bool removeImage = false,
     List<CustomServing>? servings,
@@ -117,9 +236,7 @@ final class TrackCoreOwnFoodApi {
     if (brand != null && removeBrand) {
       throw ArgumentError('Pass a brand or removeBrand, not both');
     }
-    if (imageUrl != null && removeImage) {
-      throw ArgumentError('Pass an imageUrl or removeImage, not both');
-    }
+    _onePhoto(image, imageUrl, removeImage);
     final body = <String, Object?>{
       if (name != null) 'name': name,
       if (brand != null || removeBrand) 'brand': brand,
@@ -128,38 +245,76 @@ final class TrackCoreOwnFoodApi {
         'servings': servings.map((s) => s.toJson()).toList(growable: false),
       if (defaultServingId != null) 'default_serving_id': defaultServingId,
     };
-    if (body.isEmpty) {
-      // Caught here so it fails at the call site and not after a round trip.
-      throw ArgumentError(
-          'Nothing to change: pass a name, a brand, an imageUrl, servings or a defaultServingId');
-    }
-    final result = await _transport.post(
-      '/v1/foods/custom/${Uri.encodeComponent(foodId)}',
-      method: 'PATCH',
-      contentType: 'application/json',
-      body: _encode(body),
-    );
-    return Food.fromJson(result.body);
+    return _edit(foodId, body, image,
+        'pass a name, a brand, an image, an imageUrl, servings or a defaultServingId');
   }
 
-  /// `PATCH /v1/foods/custom/{food_id}` with a recipe's id — rename a recipe.
+  /// The edit both kinds of own food share: the JSON changes first, then
+  /// the photo.
+  Future<Food> _edit(
+    String foodId,
+    Map<String, Object?> body,
+    Uint8List? image,
+    String whatToPass,
+  ) async {
+    if (body.isEmpty && image == null) {
+      // Caught here so it fails at the call site and not after a round trip.
+      throw ArgumentError('Nothing to change: $whatToPass');
+    }
+    Food? food;
+    if (body.isNotEmpty) {
+      final result = await _changing(
+        foodId,
+        () => _transport.post(
+          '/v1/foods/custom/${Uri.encodeComponent(foodId)}',
+          method: 'PATCH',
+          contentType: 'application/json',
+          body: _encode(body),
+        ),
+      );
+      food = Food.fromJson(result.body);
+    }
+    if (image != null) return uploadImage(foodId, image);
+    return food!;
+  }
+
+  /// A photo is said one way in one call: a file, a link, or its removal.
+  static void _onePhoto(Uint8List? image, String? imageUrl, bool removeImage) {
+    if (imageUrl != null && removeImage) {
+      throw ArgumentError('Pass an imageUrl or removeImage, not both');
+    }
+    if (image != null && (imageUrl != null || removeImage)) {
+      throw ArgumentError('Pass an image, an imageUrl or removeImage, not two of them');
+    }
+    if (image != null && image.isEmpty) {
+      throw ArgumentError.value(image, 'image', 'The photo is empty');
+    }
+  }
+
+  /// `PATCH /v1/foods/custom/{food_id}` with a recipe's id — rename a recipe
+  /// or change its photo.
   ///
   /// The recipe is renamed in place. Its id does not change, its ingredients
   /// and nutrition are not touched or recomputed, and a favourite or a diary
   /// entry that names it still finds it. So a saved meal is renamed with this
   /// one call, not by creating a new recipe and deleting the old one.
   ///
-  /// Only [name] and [brand] can be changed: a recipe's servings are computed
-  /// from its ingredients, and it carries no photo. Pass [removeBrand] to
-  /// take the brand off.
+  /// Only [name], [brand] and the photo can be changed: a recipe's servings
+  /// are computed from its ingredients. Pass [removeBrand] to take the brand
+  /// off. [image] is the bytes of a new photo file, which TrackCore stores;
+  /// [imageUrl] is a link to a photo you host; [removeImage] takes the photo
+  /// off.
   ///
-  /// Throws [ArgumentError] when nothing is passed to change, or when a brand
-  /// is passed together with [removeBrand].
+  /// Throws [ArgumentError] when nothing is passed to change, or when a value
+  /// is passed together with the flag that removes it.
   Future<Food> updateRecipe(
     String foodId, {
     String? name,
     String? brand,
     bool removeBrand = false,
+    Uint8List? image,
+    String? imageUrl,
+    bool removeImage = false,
   }) async {
     if (foodId.isEmpty) {
       throw ArgumentError.value(foodId, 'foodId', 'A food id is required');
@@ -167,33 +322,30 @@ final class TrackCoreOwnFoodApi {
     if (brand != null && removeBrand) {
       throw ArgumentError('Pass a brand or removeBrand, not both');
     }
+    _onePhoto(image, imageUrl, removeImage);
     final body = <String, Object?>{
       if (name != null) 'name': name,
       if (brand != null || removeBrand) 'brand': brand,
+      if (imageUrl != null || removeImage) 'image_url': imageUrl,
     };
-    if (body.isEmpty) {
-      throw ArgumentError('Nothing to change: pass a name or a brand');
-    }
-    final result = await _transport.post(
-      '/v1/foods/custom/${Uri.encodeComponent(foodId)}',
-      method: 'PATCH',
-      contentType: 'application/json',
-      body: _encode(body),
-    );
-    return Food.fromJson(result.body);
+    return _edit(foodId, body, image, 'pass a name, a brand, an image or an imageUrl');
   }
 
   /// `DELETE /v1/foods/custom/{food_id}` — remove one.
   ///
   /// Past diary entries that used it keep working and keep their nutrition: an
   /// entry stores a copy of the food, not a reference (P-002). Deleting only
-  /// stops it being logged again.
+  /// stops it being logged again. A photo TrackCore stored for the food is
+  /// deleted with it.
   Future<DeletionReceipt> deleteCustom(String foodId) async {
-    final result = await _transport.post(
-      '/v1/foods/custom/${Uri.encodeComponent(foodId)}',
-      method: 'DELETE',
-      contentType: 'application/json',
-      body: Uint8List(0),
+    final result = await _changing(
+      foodId,
+      () => _transport.post(
+        '/v1/foods/custom/${Uri.encodeComponent(foodId)}',
+        method: 'DELETE',
+        contentType: 'application/json',
+        body: Uint8List(0),
+      ),
     );
     return DeletionReceipt.fromJson(result.body);
   }
@@ -211,26 +363,37 @@ final class TrackCoreOwnFoodApi {
   /// `dataQuality` comes back `partial` when some ingredient did not model a
   /// nutrient the others did — the honest signal that a figure counted fewer
   /// foods than the recipe has.
+  ///
+  /// [image] is the bytes of the recipe's photo file, which TrackCore stores:
+  /// the recipe is created first and the photo is sent second, and if the
+  /// photo cannot be stored the recipe is removed again and the error is
+  /// thrown. [imageUrl], in place of [image], is an `https` link to a photo
+  /// you host; one that is not an `https` link is left out by the server.
   Future<Food> createRecipe({
     required String name,
     required TcDecimal recipeServings,
     required List<RecipeIngredient> ingredients,
     String? brand,
+    Uint8List? image,
+    String? imageUrl,
     List<String>? directions,
   }) async {
+    _onePhoto(image, imageUrl, false);
     final result = await _transport.post(
       '/v1/foods/recipes',
       contentType: 'application/json',
       body: _encode(<String, Object?>{
         'name': name,
         'brand': brand,
+        if (imageUrl != null) 'image_url': imageUrl,
         'recipe_servings': recipeServings,
         if (directions != null) 'directions': directions,
         'ingredients':
             ingredients.map((i) => i.toJson()).toList(growable: false),
       }),
     );
-    return Food.fromJson(result.body);
+    final recipe = Food.fromJson(result.body);
+    return image == null ? recipe : _withFirstPhoto(recipe, image);
   }
 }
 

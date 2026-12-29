@@ -278,6 +278,17 @@ final class TrackCoreTransport {
     }
   }
 
+  /// Drops what the cache holds for a `GET` of [path], so the next read of
+  /// it goes to the server.
+  ///
+  /// Called after a write that changes what that read returns. Inside the
+  /// freshness window the cache answers with no network call, so without
+  /// this a food read after an edit would be the food from before the edit,
+  /// and after a photo change it would name a photo that has been deleted.
+  void forget(String path) => cache.evict(baseUrl
+      .replace(path: _joinPaths(baseUrl.path, path), queryParameters: null)
+      .toString());
+
   Future<TransportResult> _get(
     String path, {
     Map<String, String> query = const {},

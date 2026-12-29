@@ -61,6 +61,8 @@ export type TrackCoreErrorReason =
   | "external_id_mismatch"
   | "field_repeated"
   | "food_id_required"
+  | "food_image_required"
+  | "food_image_unreadable"
   | "food_image_url_invalid"
   | "goal_calories_invalid"
   | "goal_counter_invalid"
@@ -129,6 +131,7 @@ export type TrackCoreErrorReason =
   | "food_withdrawn"
   | "snapshot_unavailable"
   | "image_too_many_pixels"
+  | "food_image_format_unsupported"
   | "food_has_no_default_serving"
   | "food_has_no_servings"
   | "serving_unusable"
@@ -177,6 +180,8 @@ export const ERROR_REASONS: Readonly<Record<TrackCoreErrorReason, ErrorReasonSpe
   external_id_mismatch: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "The body's external_id does not match the X-External-Id header; the header is authoritative." }),
   field_repeated: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "{parameter} appears more than once in the body." }),
   food_id_required: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "food_id is required." }),
+  food_image_required: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "A photo is required: the multipart field `image`, or the photo itself as the request body." }),
+  food_image_unreadable: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "The photo could not be read; send a JPEG, PNG, WebP, GIF, BMP or TIFF." }),
   food_image_url_invalid: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "image_url must be an https link of at most {limit} characters." }),
   goal_calories_invalid: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "calories must be a JSON number of kcal, zero or more, or null to clear it." }),
   goal_counter_invalid: Object.freeze({ code: "invalid_request", status: 400, domain: "diary", messageTemplate: "{parameter} must be a whole number between 0 and {limit}, or null to clear it." }),
@@ -212,7 +217,7 @@ export const ERROR_REASONS: Readonly<Record<TrackCoreErrorReason, ErrorReasonSpe
   range_end_before_start: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "`to` is before `from`." }),
   range_too_long: Object.freeze({ code: "invalid_request", status: 400, domain: "platform", messageTemplate: "The range may span at most {limit} days." }),
   recipe_energy_too_large: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "One serving of the recipe would hold more than {limit} kcal. Raise recipe_servings or lower the ingredient quantities." }),
-  recipe_not_editable: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "A recipe's name and brand can be changed and nothing else: its servings are computed from its ingredients, and it carries no photo." }),
+  recipe_not_editable: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "A recipe's name, brand and photo can be changed and nothing else: its servings are computed from its ingredients." }),
   records_empty: Object.freeze({ code: "invalid_request", status: 400, domain: "health", messageTemplate: "records must hold at least one record." }),
   region_invalid: Object.freeze({ code: "invalid_request", status: 400, domain: "image", messageTemplate: "region must be two letters." }),
   serving_listed_twice: Object.freeze({ code: "invalid_request", status: 400, domain: "foods", messageTemplate: "A serving_id appears more than once in servings." }),
@@ -245,6 +250,7 @@ export const ERROR_REASONS: Readonly<Record<TrackCoreErrorReason, ErrorReasonSpe
   food_withdrawn: Object.freeze({ code: "food_gone", status: 410, domain: "foods", messageTemplate: "The provider no longer resolves this food id." }),
   snapshot_unavailable: Object.freeze({ code: "food_gone", status: 410, domain: "diary", messageTemplate: "The entry's stored food snapshot has been archived, so the portion cannot be recomputed." }),
   image_too_many_pixels: Object.freeze({ code: "image_too_large", status: 413, domain: "image", messageTemplate: "The photo has too many pixels for the server to resize; resize it so its long side is at most 2048 pixels and send it again." }),
+  food_image_format_unsupported: Object.freeze({ code: "unsupported_image_format", status: 415, domain: "foods", messageTemplate: "HEIC and AVIF photos are not accepted; send a JPEG, PNG, WebP, GIF, BMP or TIFF." }),
   food_has_no_default_serving: Object.freeze({ code: "food_unusable", status: 422, domain: "foods", messageTemplate: "This food names no default serving; send selected_serving_id." }),
   food_has_no_servings: Object.freeze({ code: "food_unusable", status: 422, domain: "foods", messageTemplate: "This food publishes no serving, so it cannot be logged or scaled." }),
   serving_unusable: Object.freeze({ code: "food_unusable", status: 422, domain: "foods", messageTemplate: "The serving's nutrition cannot be scaled." }),

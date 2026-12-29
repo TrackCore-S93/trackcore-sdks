@@ -39,16 +39,16 @@ package as a tarball, and npm, Bun, pnpm and yarn all install it from the URL
 (yarn 2 and later want the package name in front of it):
 
 ```sh
-npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.15.0/trackcore-sdk-0.15.0.tgz
-bun add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.15.0/trackcore-sdk-0.15.0.tgz
-pnpm add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.15.0/trackcore-sdk-0.15.0.tgz
-yarn add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.15.0/trackcore-sdk-0.15.0.tgz            # yarn 1
-yarn add @trackcore/sdk@https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.15.0/trackcore-sdk-0.15.0.tgz     # yarn 2 and later
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.16.0/trackcore-sdk-0.16.0.tgz
+bun add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.16.0/trackcore-sdk-0.16.0.tgz
+pnpm add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.16.0/trackcore-sdk-0.16.0.tgz
+yarn add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.16.0/trackcore-sdk-0.16.0.tgz            # yarn 1
+yarn add @trackcore/sdk@https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.16.0/trackcore-sdk-0.16.0.tgz     # yarn 2 and later
 ```
 
 The releases are listed at
 https://github.com/TrackCore-S93/trackcore-sdks/releases, tagged
-`typescript-vX.Y.Z`; change `0.15.0` (twice) to pin another one. The package
+`typescript-vX.Y.Z`; change `0.16.0` (twice) to pin another one. The package
 lives in the `typescript` folder of a repository that holds every TrackCore
 SDK, and no package manager installs from a folder of a git repository, so the
 tarball is the only way to install it.
@@ -693,12 +693,49 @@ await trackcore.foods.custom.update(foodId, {
 
 `servings` is the whole list. A serving passed with its `servingId` keeps that
 id, one without is new, and one left out is removed. Entries already in the
-diary keep the numbers they were logged with. A recipe cannot be edited this
-way.
+diary keep the numbers they were logged with. A recipe's servings cannot be
+edited this way.
 
-A food can carry a photo link: pass `imageUrl` to `foods.custom.create` or
-`foods.custom.update` and read it back as `food.image_url`. It must be an
-`https` link to a photo you host. TrackCore stores the link, not the image.
+#### A food's photo
+
+Send the photo file and TrackCore keeps it. You need no storage of your own.
+Pass it as `image` when the food is created or edited, or upload it on its own:
+
+```ts
+// A Blob or File from a picker, or the bytes of the file.
+const food = await trackcore.foods.custom.create({ name: "Protein bar", image: file, servings });
+
+await trackcore.foods.custom.update(foodId, { image: { bytes, contentType: "image/png" } });
+await trackcore.foods.custom.uploadImage(foodId, file);     // the same upload, on its own
+await trackcore.foods.custom.removeImage(foodId);
+
+food.image_small_url;   // 512 px: show it first, or in a list
+food.image_url;         // 1024 px: the food's own screen
+```
+
+The same works for a recipe: `image` on `foods.recipes.create` and
+`foods.recipes.update`, and `foods.recipes.uploadImage` / `removeImage`.
+
+- **What is accepted.** JPEG, PNG, WebP, GIF, BMP or TIFF, up to 10 MB
+  (`MAX_FOOD_IMAGE_BYTES`). The server resizes it, so a camera photo can be
+  sent as it is. A HEIC or AVIF file is refused with `415` and the reason
+  `food_image_format_unsupported`: have the picker give you a JPEG.
+- **What comes back.** Two JPEG copies at public `https` addresses, long side
+  at most 1024 px and 512 px, never enlarged. A photo no bigger than 512 px
+  has one copy and both links are the same. A link never changes what it
+  shows, so it can be cached for good; a new photo gets new links.
+- **Create with a photo is two requests.** The food is created, then the
+  photo is sent. If the photo cannot be stored, the food is removed again and
+  the error is thrown, so trying again does not leave two foods.
+- **Edit with a photo.** The other changes are applied first, then the photo
+  is sent.
+- **Deleting.** A new photo replaces the old one. The stored copies are
+  deleted when the photo is removed or replaced, when the food is deleted,
+  and when the end user is erased.
+
+To host the photo yourself instead, pass `imageUrl`, an `https` link, in place
+of `image`. It comes back as `food.image_url`, with `image_small_url` `null`.
+Passing both in one call is refused.
 
 ---
 

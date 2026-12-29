@@ -526,6 +526,7 @@ final class Food {
     this.measurements = const <Measurement>[],
     this.brand,
     this.imageUrl,
+    this.imageSmallUrl,
     this.defaultServingId,
     this.packageQuantity,
     this.packageUnit,
@@ -568,6 +569,7 @@ final class Food {
         updatedAt: json['updated_at'] as String? ?? '',
         brand: json['brand'] as String?,
         imageUrl: json['image_url'] as String?,
+        imageSmallUrl: json['image_small_url'] as String?,
         defaultServingId: json['default_serving_id'] as String?,
         packageQuantity: json['package_quantity'] as TcDecimal?,
         packageUnit: json['package_unit'] as String?,
@@ -617,10 +619,19 @@ final class Food {
   ///
   /// A catalogue food carries the picture the catalogue chose for that kind
   /// of food: a small JPEG at a public address that does not change. A food
-  /// the end user made carries the link set by `ownFoods.createCustom` or
-  /// `ownFoods.updateCustom`, exactly as it was given. A link only: TrackCore
-  /// stores no image. Keep a placeholder for `null`.
+  /// the end user made carries the photo uploaded for it (a JPEG TrackCore
+  /// stores, long side at most 1024 px) or the link you gave as `imageUrl`.
+  /// Keep a placeholder for `null`.
   final String? imageUrl;
+
+  /// The small copy of a photo TrackCore stores for a food the end user
+  /// made: a JPEG, long side at most 512 px. Show it first, or in a list, and
+  /// [imageUrl] on the food's own screen. The same address as [imageUrl] when
+  /// the photo was no bigger than that.
+  ///
+  /// `null` when the food has no photo, when its photo is a link you host,
+  /// and on every catalogue food.
+  final String? imageSmallUrl;
 
   /// **Every** portion the provider publishes (DM-S1).
   ///

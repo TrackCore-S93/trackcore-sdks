@@ -8,6 +8,7 @@
 
 import type { TrackCore } from "../client.js";
 import { ProtocolError } from "../errors.js";
+import { fileForm } from "../form.js";
 import type { JsonObject, JsonValue } from "../json.js";
 
 /** A photo already in memory, or a Blob from a picker. */
@@ -27,14 +28,17 @@ export async function extractLabel(
   image: LabelImage,
   options: ExtractLabelOptions = {},
 ): Promise<JsonObject> {
-  const form = new FormData();
-  const blob = image instanceof Blob ? image : imageBlob(image.bytes, options.contentType ?? image.contentType ?? "image/jpeg");
-  form.append("image", blob, photoFilename(image, options));
+  const form = fileForm({
+    field: "image",
+    file: image,
+    contentType: options.contentType ?? (image instanceof Blob ? undefined : image.contentType) ?? "image/jpeg",
+    filename: photoFilename(image, options),
+  });
 
   const response = await client.transport.request({
     method: "POST",
     path: "/v1/label",
-    rawBody: form,
+    ...form,
     timeoutMs: options.timeoutMs ?? 30_000,
     ...(options.signal !== undefined ? { signal: options.signal } : {}),
   });
@@ -52,12 +56,6 @@ function isObject(value: JsonValue): value is JsonObject {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function imageBlob(bytes: Uint8Array, type: string): Blob {
-  // Copy the view into a fresh ArrayBuffer. A Uint8Array over a shared
-  // buffer is not a BlobPart in the DOM types, and the copy is the photo.
-  const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  return new Blob([copy as ArrayBuffer], { type });
-}
 
 function photoFilename(image: LabelImage, options: ExtractLabelOptions): string {
   if (options.filename !== undefined) return safeFilename(options.filename);

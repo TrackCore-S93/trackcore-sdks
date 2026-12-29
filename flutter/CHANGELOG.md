@@ -6,6 +6,43 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.17.0] - 2026-12-28
+
+### Added
+
+- A photo for a food the end user made, stored by TrackCore. Pass the bytes
+  of the photo file as `image` to `ownFoods.createCustom`,
+  `ownFoods.updateCustom`, `ownFoods.createRecipe` or `ownFoods.updateRecipe`,
+  or call `ownFoods.uploadImage(foodId, bytes)`. No storage of your own is
+  needed. JPEG, PNG, WebP, GIF, BMP or TIFF up to 10 MB
+  (`TrackCoreOwnFoodApi.maxImageBytes`); the server resizes it. A HEIC or
+  AVIF file is refused with reason `food_image_format_unsupported`.
+- `Food.imageSmallUrl` and `OwnFoodSearchResult.imageUrl` /
+  `imageSmallUrl`. A stored photo comes back as two public JPEG links:
+  `imageUrl`, long side at most 1024 px, and `imageSmallUrl`, at most 512 px,
+  to show first or in a list. `imageSmallUrl` is `null` for a photo you host
+  and on every catalogue food.
+- `ownFoods.removeImage(foodId)` takes the photo off a custom food or a
+  recipe.
+- A recipe carries a photo. `createRecipe` and `updateRecipe` take `image` or
+  `imageUrl`, and `updateRecipe` takes `removeImage`.
+
+### Fixed
+
+- `foods.get` of one of the end user's own foods, called within 15 minutes of
+  an earlier read, returned the food from before an edit. After a photo
+  change that was a link to a photo that had been deleted. `updateCustom`,
+  `updateRecipe`, `uploadImage`, `removeImage` and `deleteCustom` now drop the
+  cached copy, so the next read is the food as it now is.
+
+### Changed
+
+- `createCustom` and `createRecipe` with an `image` make two requests: the
+  food is created, then the photo is sent. If the photo cannot be stored the
+  food is removed again and the error is thrown.
+- `imageUrl` on a recipe is no longer refused with `recipe_not_editable`.
+  A recipe's servings and default serving still are.
+
 ## [0.16.0] - 2026-12-21
 
 ### Added

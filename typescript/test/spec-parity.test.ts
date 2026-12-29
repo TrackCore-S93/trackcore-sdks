@@ -102,6 +102,7 @@ const DECLARED: Record<string, { all: string[]; optional: string[] }> = {
       "name",
       "brand",
       "image_url",
+      "image_small_url",
       "servings",
       "default_serving_id",
       "measurements",

@@ -327,10 +327,22 @@ export interface Food {
    * An `https` link to a picture of the food, or `null`. A catalogue food
    * carries the picture the catalogue chose for that kind of food: a small
    * JPEG at a public address that does not change. A food the end user made
-   * carries the link set by `foods.custom.create` or `foods.custom.update`.
-   * A link only: TrackCore stores no image. Keep a placeholder for `null`.
+   * carries the photo uploaded for it (a JPEG TrackCore stores, long side at
+   * most 1024 px) or the link you gave as `imageUrl`. Keep a placeholder for
+   * `null`.
    */
   readonly image_url: string | null;
+  /**
+   * The small copy of a photo TrackCore stores for a food the end user made:
+   * a JPEG, long side at most 512 px. Show it first, or in a list, and
+   * `image_url` on the food's own screen. The same address as `image_url`
+   * when the photo was no bigger than that.
+   *
+   * `null` when the food has no photo, when its photo is a link you host,
+   * and on every catalogue food. Absent from a `food_snapshot` stored before
+   * the field existed, and from a server older than it.
+   */
+  readonly image_small_url: string | null;
   readonly servings: readonly Serving[];
   /** A hint for which serving to preselect. Never a restriction (DM-S1). */
   readonly default_serving_id: ServingId | null;
@@ -817,6 +829,10 @@ export interface OwnFoodSearchResult {
   readonly food_type: "custom_food" | "recipe";
   readonly name: string;
   readonly brand: string | null;
+  /** The food's photo, as `image_url` on the food itself. */
+  readonly image_url: string | null;
+  /** The small copy of the photo, as `image_small_url` on the food itself. */
+  readonly image_small_url: string | null;
   readonly default_serving_id: ServingId | null;
   readonly updated_at: Timestamp;
 }

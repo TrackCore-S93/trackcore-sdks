@@ -199,7 +199,10 @@ export type {
   RecipeIngredient,
   CreateRecipeParams,
   UpdateRecipeParams,
+  FoodImage,
+  UploadFoodImageOptions,
 } from "./resources/ownfoods.js";
+export { MAX_FOOD_IMAGE_BYTES } from "./resources/ownfoods.js";
 export { createSession, type CreateSessionParams } from "./resources/auth.js";
 export type { EraseUserOptions } from "./resources/users.js";
 export type {

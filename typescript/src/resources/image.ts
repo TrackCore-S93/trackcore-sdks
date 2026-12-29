@@ -11,6 +11,7 @@
 
 import type { TrackCore } from "../client.js";
 import { AbortError, ProtocolError } from "../errors.js";
+import { fileForm } from "../form.js";
 import type { JsonObject, JsonValue } from "../json.js";
 import type { ExtractLabelOptions, LabelImage } from "./label.js";
 
@@ -198,16 +199,21 @@ async function recognize(
   image: LabelImage,
   options: RecognizeImageOptions,
 ): Promise<JsonObject> {
-  const form = new FormData();
-  const blob = image instanceof Blob ? image : imageBlob(image.bytes, options.contentType ?? image.contentType ?? "image/jpeg");
-  form.append("image", blob, photoFilename(image, options, `${kind}.jpg`));
   const note = photoDescription(options.description);
-  if (note !== "") form.append("description", note);
+  const form = fileForm(
+    {
+      field: "image",
+      file: image,
+      contentType: options.contentType ?? (image instanceof Blob ? undefined : image.contentType) ?? "image/jpeg",
+      filename: photoFilename(image, options, `${kind}.jpg`),
+    },
+    note !== "" ? [["description", note]] : [],
+  );
 
   const response = await client.transport.request({
     method: "POST",
     path: imagePath(kind, options),
-    rawBody: form,
+    ...form,
     timeoutMs: options.timeoutMs ?? 20_000,
     ...(options.signal !== undefined ? { signal: options.signal } : {}),
   });
@@ -247,10 +253,6 @@ function isObject(value: JsonValue): value is JsonObject {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function imageBlob(bytes: Uint8Array, type: string): Blob {
-  const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  return new Blob([copy as ArrayBuffer], { type });
-}
 
 function photoFilename(image: LabelImage, options: RecognizeImageOptions, fallback: string): string {
   if (options.filename !== undefined) return safeFilename(options.filename, fallback);

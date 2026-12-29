@@ -758,6 +758,8 @@ final class OwnFoodSearchResult {
     required this.name,
     required this.updatedAt,
     this.brand,
+    this.imageUrl,
+    this.imageSmallUrl,
     this.defaultServingId,
   });
 
@@ -767,6 +769,8 @@ final class OwnFoodSearchResult {
         foodType: json['food_type'] as String? ?? '',
         name: json['name'] as String? ?? '',
         brand: json['brand'] as String?,
+        imageUrl: json['image_url'] as String?,
+        imageSmallUrl: json['image_small_url'] as String?,
         defaultServingId: json['default_serving_id'] as String?,
         updatedAt: json['updated_at'] as String? ?? '',
       );
@@ -782,6 +786,12 @@ final class OwnFoodSearchResult {
 
   /// The brand, or null.
   final String? brand;
+
+  /// The food's photo, as `Food.imageUrl`, or null.
+  final String? imageUrl;
+
+  /// The small copy of the photo, as `Food.imageSmallUrl`, or null.
+  final String? imageSmallUrl;
 
   /// The default serving, or null for a food with none.
   final String? defaultServingId;

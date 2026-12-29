@@ -31,7 +31,8 @@ import 'support/fixtures.dart';
 const Map<String, Set<String>> modelKeys = {
   'HealthScore': {'score', 'version', 'positives', 'negatives', 'complete'},
   'Food': {
-    'food_id', 'food_type', 'name', 'brand', 'image_url', 'servings',
+    'food_id', 'food_type', 'name', 'brand', 'image_url', 'image_small_url',
+    'servings',
     'default_serving_id', 'measurements', 'package_quantity', 'package_unit',
     'servings_per_container', 'data_quality', 'ingredients',
     'directions',

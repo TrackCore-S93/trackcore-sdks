@@ -305,12 +305,50 @@ await client.ownFoods.updateCustom(
 
 `servings` is the whole list. A serving passed with its `servingId` keeps that
 id, one without is new, and one left out is removed. Entries already in the
-diary keep the numbers they were logged with. A recipe cannot be edited this
-way.
+diary keep the numbers they were logged with. A recipe's servings cannot be
+edited this way.
 
-A food can carry a photo link. Upload the photo to your own storage, then pass
-its `https` address as `imageUrl` to `createCustom` or `updateCustom`. It comes
-back as `food.imageUrl`. TrackCore stores the link, not the image.
+#### A food's photo
+
+Send the photo file and TrackCore keeps it. You need no storage of your own.
+From 0.17.0.
+
+```dart
+// The bytes of the file, from image_picker: await picked.readAsBytes()
+final food = await client.ownFoods.createCustom(
+  name: 'Protein bar',
+  image: bytes,
+  servings: servings,
+);
+
+await client.ownFoods.updateCustom(food.foodId, image: bytes);     // a new photo
+await client.ownFoods.uploadImage(food.foodId, bytes);             // the same upload, on its own
+await client.ownFoods.removeImage(food.foodId);
+
+Image.network(food.imageSmallUrl!);     // 512 px: a list row
+Image.network(food.imageUrl!);          // 1024 px: the food's own screen
+```
+
+The same works for a recipe: `image` on `createRecipe` and `updateRecipe`.
+
+- **What is accepted.** JPEG, PNG, WebP, GIF, BMP or TIFF, up to 10 MB
+  (`TrackCoreOwnFoodApi.maxImageBytes`). The server resizes it, so a camera
+  photo can be sent as it is. A HEIC photo is refused: a
+  `TrackCoreApiException` with status `415` and reason
+  `food_image_format_unsupported`. `image_picker` hands an iPhone photo over
+  as a JPEG when you pass it `imageQuality` or a `maxWidth`.
+- **What comes back.** Two JPEG copies at public `https` addresses, long side
+  at most 1024 px (`imageUrl`) and 512 px (`imageSmallUrl`), never enlarged.
+  A link never changes what it shows, so it can be cached for good; a new
+  photo gets new links.
+- **Create with a photo is two requests.** The food is created, then the
+  photo is sent. If the photo cannot be stored, the food is removed again and
+  the error is thrown, so trying again does not leave two foods.
+- **Deleting.** The stored copies are deleted when the photo is removed or
+  replaced, when the food is deleted, and when the end user is erased.
+
+To host the photo yourself instead, pass `imageUrl`, an `https` link, in place
+of `image`. It comes back as `food.imageUrl`, with `imageSmallUrl` `null`.
 
 ### Recipes: ingredients on every read, and a rename
 
@@ -328,12 +366,15 @@ for (final line in recipe.ingredients ?? const <RecipeIngredientLine>[]) {
 
 // Rename it in place. One call: the id, the ingredients and the nutrition stay.
 await client.ownFoods.updateRecipe(recipe.foodId, name: 'Monday breakfast');
+
+// Give it a photo. TrackCore stores the file.
+await client.ownFoods.updateRecipe(recipe.foodId, image: bytes);
 ```
 
 `ingredients` is `null` on a food that is not a recipe. The name of one of the
 user's own foods is its name now; the name of any other food is its name when
-the recipe was made. Only a recipe's name and brand can be changed: servings,
-a default serving and a photo are refused for a recipe as a
+the recipe was made. Only a recipe's name, brand and photo can be changed:
+servings and a default serving are refused for a recipe as a
 `TrackCoreApiException` with reason `recipe_not_editable`.
 
 ### Voice log: speak again to change the meal
