@@ -180,6 +180,58 @@ describe("the client's shape", () => {
     expect(rn.MAX_DESCRIPTION_CHARS).toBe(500);
   });
 
+  it("uploads a food's photo, and creates a food with one (0.16.0)", async () => {
+    const seen: string[] = [];
+    const bare =
+      '{"food_id":"tc_food_1","food_type":"custom_food","name":"Bar","brand":null,"image_url":null,"image_small_url":null,' +
+      '"servings":[],"default_serving_id":null,"measurements":[],"package_quantity":null,"package_unit":null,' +
+      '"servings_per_container":null,"data_quality":"ok","ingredients":null,"directions":null,"recipe_servings":null,' +
+      '"energy_reconciliation":null,"tolerance_version":null,' +
+      '"provenance":{"source":"end_user","upstream_id":null,"upstream_version":null,"fields":{}},' +
+      '"updated_at":"2026-12-28T10:00:00Z","etag":"W/\\"a\\""}';
+    const pictured = bare
+      .replace('"image_url":null', '"image_url":"https://files.example.com/my-foods/a.jpg"')
+      .replace('"image_small_url":null', '"image_small_url":"https://files.example.com/my-foods/a_512.jpg"');
+    const fetchImpl = (async (input: unknown, init: { method: string; body: unknown; headers: Record<string, string> }) => {
+      const path = String(input).replace(/^.*\/v1/, "/v1");
+      // The photo is the body, as bytes: React Native cannot make a Blob from bytes.
+      const sent =
+        init.body instanceof Uint8Array
+          ? ` ${new Headers(init.headers).get("Content-Type")} ${init.body.byteLength} bytes`
+          : "";
+      seen.push(`${init.method} ${path}${sent}`);
+      return {
+        status: init.method === "POST" ? 201 : 200,
+        headers: new Headers({ "Content-Type": "application/json", "X-Request-Id": "req_1" }),
+        text: async () => (init.method === "PUT" ? pictured : bare),
+      };
+    }) as unknown as rn.FetchLike;
+    const client = rn.createTrackCoreClient({ apiKey, baseUrl: "http://127.0.0.1:1", fetch: fetchImpl });
+    client.setUser("user_1");
+    const photo: rn.FoodImage = { bytes: new Uint8Array([0xff, 0xd8, 0xff, 0xe0]), contentType: "image/jpeg", filename: "bar.jpg" };
+
+    const uploaded = await client.foods.custom.uploadImage("tc_food_1", photo);
+    expect(uploaded.image_url).toBe("https://files.example.com/my-foods/a.jpg");
+    expect(uploaded.image_small_url).toBe("https://files.example.com/my-foods/a_512.jpg");
+
+    const created = await client.foods.custom.create({
+      name: "Bar",
+      image: photo,
+      servings: [{ description: "1 bar", baseQuantity: 1, nutrition: { energy: { value: 200, unit: "kcal" } } }],
+    });
+    expect(created.image_small_url).toBe("https://files.example.com/my-foods/a_512.jpg");
+
+    const removed = await client.foods.recipes.removeImage("tc_food_1");
+    expect(removed.image_url).toBeNull();
+    expect(seen).toEqual([
+      "PUT /v1/foods/custom/tc_food_1/image image/jpeg 4 bytes",
+      "POST /v1/foods/custom",
+      "PUT /v1/foods/custom/tc_food_1/image image/jpeg 4 bytes",
+      "PATCH /v1/foods/custom/tc_food_1",
+    ]);
+    expect(rn.MAX_FOOD_IMAGE_BYTES).toBe(10 * 1024 * 1024);
+  });
+
   it("scans several photos as one meal, each as its own request", async () => {
     const seen: string[] = [];
     const fetchImpl = (async (input: unknown, init: { body: FormData }) => {
@@ -284,8 +336,12 @@ describe("the client's shape", () => {
       expect(typeof (client.diary as Record<string, unknown>)[method]).toBe("function");
     }
     // A "My foods" screen: create, change and remove a custom food.
-    for (const method of ["create", "update", "delete"]) {
+    for (const method of ["create", "update", "delete", "uploadImage", "removeImage"]) {
       expect(typeof (client.foods.custom as Record<string, unknown>)[method]).toBe("function");
+    }
+    // A recipe carries a photo too.
+    for (const method of ["create", "update", "uploadImage", "removeImage"]) {
+      expect(typeof (client.foods.recipes as Record<string, unknown>)[method]).toBe("function");
     }
     expect(typeof client.setSession).toBe("function");
     expect(typeof client.clearSession).toBe("function");

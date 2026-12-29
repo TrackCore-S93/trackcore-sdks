@@ -79,16 +79,16 @@ package as a tarball, and npm, Bun, pnpm and yarn all install it from the URL
 (yarn 2 and later want the package name in front of it):
 
 ```sh
-npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.15.0/trackcore-react-native-0.15.0.tgz
-bun add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.15.0/trackcore-react-native-0.15.0.tgz
-pnpm add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.15.0/trackcore-react-native-0.15.0.tgz
-yarn add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.15.0/trackcore-react-native-0.15.0.tgz            # yarn 1
-yarn add @trackcore/react-native@https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.15.0/trackcore-react-native-0.15.0.tgz     # yarn 2 and later
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.16.0/trackcore-react-native-0.16.0.tgz
+bun add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.16.0/trackcore-react-native-0.16.0.tgz
+pnpm add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.16.0/trackcore-react-native-0.16.0.tgz
+yarn add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.16.0/trackcore-react-native-0.16.0.tgz            # yarn 1
+yarn add @trackcore/react-native@https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.16.0/trackcore-react-native-0.16.0.tgz     # yarn 2 and later
 ```
 
 The releases are listed at
 https://github.com/TrackCore-S93/trackcore-sdks/releases, tagged
-`react-native-vX.Y.Z`; change `0.15.0` (twice) to pin another one. The
+`react-native-vX.Y.Z`; change `0.16.0` (twice) to pin another one. The
 JavaScript SDK this package is built on (`@trackcore/sdk`) is pinned to its
 own release tarball in `package.json`, so it arrives built as well. The package
 lives in the `react-native` folder of a repository that holds every TrackCore
@@ -330,13 +330,58 @@ await client.foods.custom.update(food.food_id, {
 
 `servings` is the whole list. A serving passed with its `servingId` keeps that
 id, one without is new, and one left out is removed. Entries already in the
-diary keep the numbers they were logged with. A recipe cannot be edited this
-way.
+diary keep the numbers they were logged with. A recipe's servings cannot be
+edited this way.
 
-A food can carry a photo link. Upload the photo to your own storage, then pass
-its `https` address as `imageUrl` to `client.foods.custom.create` or
-`client.foods.custom.update`. It comes back as `food.image_url`. TrackCore
-stores the link, not the image.
+### A food's photo
+
+Send the photo file and TrackCore keeps it. You need no storage of your own.
+From 0.16.0.
+
+```ts
+// The bytes of the photo file. With Expo, from the address a picker gives:
+import { File } from "expo-file-system";
+const photo = { bytes: await new File(asset.uri).bytes(), contentType: asset.mimeType ?? "image/jpeg" };
+
+const food = await client.foods.custom.create({ name: "Protein bar", image: photo, servings });
+
+await client.foods.custom.update(food.food_id, { image: photo });      // a new photo
+await client.foods.custom.uploadImage(food.food_id, photo);            // the same upload, on its own
+await client.foods.custom.removeImage(food.food_id);
+```
+
+```tsx
+<Image source={{ uri: food.image_small_url ?? undefined }} />     {/* 512 px: a list row */}
+<Image source={{ uri: food.image_url ?? undefined }} />           {/* 1024 px: the food's own screen */}
+```
+
+A photo is the bytes of the file as `{ bytes, contentType }`, or a `Blob`.
+Prefer the bytes. On Android, `fetch(fileAddress)` followed by `.blob()` can
+hand back a blob that is not the file: on Expo SDK 58 it was 14 bytes for a
+700 KB photo, and the upload was refused as unreadable. A picker's `base64`
+option, decoded, gives the same bytes without a file read.
+
+The same works for a recipe: `image` on `client.foods.recipes.create` and
+`client.foods.recipes.update`, and `client.foods.recipes.uploadImage` /
+`removeImage`.
+
+- **What is accepted.** JPEG, PNG, WebP, GIF, BMP or TIFF, up to 10 MB
+  (`MAX_FOOD_IMAGE_BYTES`). The server resizes it, so a camera photo can be
+  sent as it is. A HEIC photo is refused: a `RequestError` with status `415`
+  and reason `food_image_format_unsupported`. The pickers above hand an
+  iPhone photo over as a JPEG unless you ask them for the original.
+- **What comes back.** Two JPEG copies at public `https` addresses, long side
+  at most 1024 px (`image_url`) and 512 px (`image_small_url`), never
+  enlarged. A link never changes what it shows, so `Image` can cache it for
+  good; a new photo gets new links.
+- **Create with a photo is two requests.** The food is created, then the
+  photo is sent. If the photo cannot be stored, the food is removed again and
+  the error is thrown, so trying again does not leave two foods.
+- **Deleting.** The stored copies are deleted when the photo is removed or
+  replaced, when the food is deleted, and when the end user is erased.
+
+To host the photo yourself instead, pass `imageUrl`, an `https` link, in place
+of `image`. It comes back as `food.image_url`, with `image_small_url` `null`.
 
 ## Recipes: ingredients on every read, and a rename
 
@@ -353,12 +398,15 @@ for (const line of recipe.ingredients ?? []) {
 
 // Rename it in place. One call: the id, the ingredients and the nutrition stay.
 await client.foods.recipes.update(recipe.food_id, { name: "Monday breakfast" });
+
+// Give it a photo. TrackCore stores the file.
+await client.foods.recipes.update(recipe.food_id, { image: photo });
 ```
 
 `ingredients` is `null` on a food that is not a recipe. The name of one of the
 user's own foods is its name now; the name of any other food is its name when
-the recipe was made. Only a recipe's `name` and `brand` can be changed:
-`servings`, `defaultServingId` and `imageUrl` are refused for a recipe as a
+the recipe was made. Only a recipe's `name`, `brand` and photo can be changed:
+`servings` and `defaultServingId` are refused for a recipe as a
 `RequestError` with reason `recipe_not_editable`.
 
 ## Voice log: speak again to change the meal

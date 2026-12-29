@@ -273,7 +273,7 @@ export { consumedQuantityFor } from "@trackcore/sdk";
 
 // Photos. The option and result types of `label.extract`, `image.food` and
 // the several-photo calls, so an app can name what it passes and receives.
-export { MAX_DESCRIPTION_CHARS, MAX_PHOTOS_PER_CALL } from "@trackcore/sdk";
+export { MAX_DESCRIPTION_CHARS, MAX_PHOTOS_PER_CALL, MAX_FOOD_IMAGE_BYTES } from "@trackcore/sdk";
 export type {
   LabelImage,
   ExtractLabelOptions,
@@ -298,6 +298,8 @@ export type {
   RecipeIngredientLine,
   CreateRecipeParams,
   UpdateRecipeParams,
+  FoodImage,
+  UploadFoodImageOptions,
   CreateSessionParams,
   DailyNutrition,
   DiaryMealEntry,

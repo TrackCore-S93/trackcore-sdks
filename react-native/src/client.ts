@@ -92,6 +92,8 @@ import {
   type OwnFoodPage,
   type CreateRecipeParams,
   type UpdateRecipeParams,
+  type FoodImage,
+  type UploadFoodImageOptions,
   type DailyNutrition,
   type DiaryMeals,
   type DiaryRange,
@@ -546,13 +548,17 @@ export class TrackCoreClient {
      * and `foods.get` resolves one (DM-F6).
      */
     custom: {
-      /** `POST /v1/foods/custom`. Nutrient values must be numbers, not strings. */
+      /**
+       * `POST /v1/foods/custom`. Nutrient values must be numbers, not strings.
+       * Pass the photo file as `image` and TrackCore stores it: the food
+       * comes back with `image_url` and `image_small_url`. From 0.16.0.
+       */
       create: (params: CreateCustomFoodParams): Promise<Food> =>
         this.inner.foods.custom.create(params),
       /**
        * `PATCH /v1/foods/custom/{food_id}`. Only what is passed changes;
-       * `null` removes a brand or a photo. Entries already in the diary keep
-       * the numbers they were logged with.
+       * `null` removes a brand or a photo, and `image` is a new photo file.
+       * Entries already in the diary keep the numbers they were logged with.
        */
       update: (foodId: string, params: UpdateCustomFoodParams): Promise<Food> =>
         this.inner.foods.custom.update(foodId, params),
@@ -562,6 +568,17 @@ export class TrackCoreClient {
        */
       delete: (foodId: string, options?: { signal?: AbortSignal }): Promise<DeletionReceipt> =>
         this.inner.foods.custom.delete(foodId, options),
+      /**
+       * `PUT /v1/foods/custom/{food_id}/image`. Sends the photo file and
+       * TrackCore stores it. JPEG, PNG, WebP, GIF, BMP or TIFF up to 10 MB;
+       * the server resizes it. A HEIC photo is refused with reason
+       * `food_image_format_unsupported`. From 0.16.0.
+       */
+      uploadImage: (foodId: string, image: FoodImage, options?: UploadFoodImageOptions): Promise<Food> =>
+        this.inner.foods.custom.uploadImage(foodId, image, options),
+      /** Removes the food's photo. A photo TrackCore stored is deleted. From 0.16.0. */
+      removeImage: (foodId: string, options?: { signal?: AbortSignal }): Promise<Food> =>
+        this.inner.foods.custom.removeImage(foodId, options),
     },
     /**
      * `POST /v1/foods/recipes`. Nutrition is summed server-side, losing
@@ -573,13 +590,20 @@ export class TrackCoreClient {
       create: (params: CreateRecipeParams): Promise<Food> =>
         this.inner.foods.recipes.create(params),
       /**
-       * Rename a recipe in place: `name` and `brand`, and nothing else. The
-       * recipe keeps its `food_id`, its ingredients and its nutrition, so a
-       * saved meal is renamed with this one call and not by making a new
-       * recipe and deleting the old one. From 0.13.0.
+       * Change a recipe in place: `name`, `brand` and its photo, and nothing
+       * else. The recipe keeps its `food_id`, its ingredients and its
+       * nutrition, so a saved meal is renamed with this one call and not by
+       * making a new recipe and deleting the old one. From 0.13.0; the photo
+       * from 0.16.0.
        */
       update: (foodId: string, params: UpdateRecipeParams): Promise<Food> =>
         this.inner.foods.recipes.update(foodId, params),
+      /** Sends the recipe's photo file; TrackCore stores it. From 0.16.0. */
+      uploadImage: (foodId: string, image: FoodImage, options?: UploadFoodImageOptions): Promise<Food> =>
+        this.inner.foods.recipes.uploadImage(foodId, image, options),
+      /** Removes the recipe's photo. From 0.16.0. */
+      removeImage: (foodId: string, options?: { signal?: AbortSignal }): Promise<Food> =>
+        this.inner.foods.recipes.removeImage(foodId, options),
     },
   };
 
