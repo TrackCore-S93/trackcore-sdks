@@ -316,6 +316,7 @@ export type {
   OwnFoodSearchResults,
   OwnFoodPage,
   DeletionReceipt,
+  RecentsCleared,
   ReorderResult,
   CopyResult,
   SessionToken,

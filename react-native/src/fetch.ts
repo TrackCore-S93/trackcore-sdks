@@ -130,7 +130,7 @@ export interface ReactNativeFetchOptions {
 }
 
 /** Kept in step with package.json. */
-export const VERSION = "0.16.0";
+export const VERSION = "0.17.0";
 
 /**
  * Builds the `FetchLike` that `Transport` will call.

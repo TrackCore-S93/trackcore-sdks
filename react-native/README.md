@@ -79,16 +79,16 @@ package as a tarball, and npm, Bun, pnpm and yarn all install it from the URL
 (yarn 2 and later want the package name in front of it):
 
 ```sh
-npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.16.0/trackcore-react-native-0.16.0.tgz
-bun add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.16.0/trackcore-react-native-0.16.0.tgz
-pnpm add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.16.0/trackcore-react-native-0.16.0.tgz
-yarn add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.16.0/trackcore-react-native-0.16.0.tgz            # yarn 1
-yarn add @trackcore/react-native@https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.16.0/trackcore-react-native-0.16.0.tgz     # yarn 2 and later
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.17.0/trackcore-react-native-0.17.0.tgz
+bun add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.17.0/trackcore-react-native-0.17.0.tgz
+pnpm add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.17.0/trackcore-react-native-0.17.0.tgz
+yarn add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.17.0/trackcore-react-native-0.17.0.tgz            # yarn 1
+yarn add @trackcore/react-native@https://github.com/TrackCore-S93/trackcore-sdks/releases/download/react-native-v0.17.0/trackcore-react-native-0.17.0.tgz     # yarn 2 and later
 ```
 
 The releases are listed at
 https://github.com/TrackCore-S93/trackcore-sdks/releases, tagged
-`react-native-vX.Y.Z`; change `0.16.0` (twice) to pin another one. The
+`react-native-vX.Y.Z`; change `0.17.0` (twice) to pin another one. The
 JavaScript SDK this package is built on (`@trackcore/sdk`) is pinned to its
 own release tarball in `package.json`, so it arrives built as well. The package
 lives in the `react-native` folder of a repository that holds every TrackCore
@@ -382,6 +382,21 @@ The same works for a recipe: `image` on `client.foods.recipes.create` and
 
 To host the photo yourself instead, pass `imageUrl`, an `https` link, in place
 of `image`. It comes back as `food.image_url`, with `image_small_url` `null`.
+
+## Recent foods, and "Clear all"
+
+`diary.recents` is the foods the end user logged most recently, at most 50.
+`diary.clearRecents` empties that list:
+
+```ts
+const { cards } = await TrackCore.instance.diary.recents();
+const cleared = await TrackCore.instance.diary.clearRecents();
+cleared.recents_removed;   // how many foods were on the list, 0 if it was empty
+```
+
+Only the list is emptied. Diary entries, favourites and the end user's own
+foods are left as they are, and a food logged afterwards is back on the list.
+From 0.17.0.
 
 ## Recipes: ingredients on every read, and a rename
 

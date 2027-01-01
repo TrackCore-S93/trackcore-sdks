@@ -101,6 +101,7 @@ import {
   type LoggedFood,
   type CardList,
   type DeletionReceipt,
+  type RecentsCleared,
   type ReorderResult,
   type CopyResult,
   type SetGoalParams,
@@ -420,6 +421,13 @@ export class TrackCoreClient {
     /** `GET /v1/diary/recents`. Written by logging; capped at 50, LRU evicted. */
     recents: (options?: { limit?: number; signal?: AbortSignal }): Promise<CardList> =>
       this.inner.diary.recents(options),
+    /**
+     * `DELETE /v1/diary/recents`. Empties the recents list, for a "Clear all"
+     * button. Diary entries and favourites are left as they are, and a food
+     * logged afterwards is back on the list.
+     */
+    clearRecents: (options?: { signal?: AbortSignal }): Promise<RecentsCleared> =>
+      this.inner.diary.clearRecents(options),
     /** `GET /v1/diary/foods/search`. The end user's own foods, not the provider's. */
     searchOwnFoods: (params: { q: string; limit?: number; signal?: AbortSignal }): Promise<OwnFoodSearchResults> =>
       this.inner.diary.searchOwnFoods(params),
