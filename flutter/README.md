@@ -350,6 +350,21 @@ The same works for a recipe: `image` on `createRecipe` and `updateRecipe`.
 To host the photo yourself instead, pass `imageUrl`, an `https` link, in place
 of `image`. It comes back as `food.imageUrl`, with `imageSmallUrl` `null`.
 
+### Recent foods, and "Clear all"
+
+`diary.recents` is the foods the end user logged most recently, at most 50.
+`diary.clearRecents` empties that list:
+
+```dart
+final recents = await client.diary.recents();
+final cleared = await client.diary.clearRecents();
+cleared.recentsRemoved;   // how many foods were on the list, 0 if it was empty
+```
+
+Only the list is emptied. Diary entries, favourites and the end user's own
+foods are left as they are, and a food logged afterwards is back on the list.
+From 0.18.0.
+
 ### Recipes: ingredients on every read, and a rename
 
 Every read of a recipe returns what it is made of, in the order the

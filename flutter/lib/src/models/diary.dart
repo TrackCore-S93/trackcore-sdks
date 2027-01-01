@@ -94,7 +94,8 @@ final class DailyNutrition {
         timezone: json['timezone'] as String? ?? '',
         entries: _asInt(json['entries']),
         consumed: NutritionDocument.fromJson(
-          (json['consumed'] as Map<String, Object?>?) ?? const <String, Object?>{},
+          (json['consumed'] as Map<String, Object?>?) ??
+              const <String, Object?>{},
         ),
         partialSum: json['partial_sum'] == true,
         environment: json['environment'] as String? ?? '',
@@ -102,10 +103,12 @@ final class DailyNutrition {
         goalSnapshot: json['goal_snapshot'] as Map<String, Object?>?,
         remaining: json['remaining'] as Map<String, Object?>?,
         water: DayCounter.fromJson(
-          (json['water'] as Map<String, Object?>?) ?? const <String, Object?>{'unit': 'ml'},
+          (json['water'] as Map<String, Object?>?) ??
+              const <String, Object?>{'unit': 'ml'},
         ),
         steps: DayCounter.fromJson(
-          (json['steps'] as Map<String, Object?>?) ?? const <String, Object?>{'unit': 'count'},
+          (json['steps'] as Map<String, Object?>?) ??
+              const <String, Object?>{'unit': 'count'},
         ),
         weightKg: json['weight_kg'] is Map<String, Object?>
             ? DayWeight.fromJson(json['weight_kg']! as Map<String, Object?>)
@@ -180,7 +183,8 @@ final class DiaryRangeDay {
         timezone: json['timezone'] as String? ?? '',
         entries: _asInt(json['entries']),
         consumed: NutritionDocument.fromJson(
-          (json['consumed'] as Map<String, Object?>?) ?? const <String, Object?>{},
+          (json['consumed'] as Map<String, Object?>?) ??
+              const <String, Object?>{},
         ),
         partialSum: json['partial_sum'] == true,
       );
@@ -274,7 +278,8 @@ final class DiaryEntry {
         servingDescription: json['serving_description'] as String? ?? '',
         consumedQuantity: json['consumed_quantity'] as TcDecimal,
         nutrition: NutritionDocument.fromJson(
-          (json['nutrition'] as Map<String, Object?>?) ?? const <String, Object?>{},
+          (json['nutrition'] as Map<String, Object?>?) ??
+              const <String, Object?>{},
         ),
         position: _asInt(json['position']),
         partialSum: json['partial_sum'] == true,
@@ -405,10 +410,12 @@ final class DiaryMeal {
             .toList(growable: false),
         nutritionTotal: json['nutrition_total'] == null
             ? null
-            : NutritionDocument.fromJson(json['nutrition_total']! as Map<String, Object?>),
+            : NutritionDocument.fromJson(
+                json['nutrition_total']! as Map<String, Object?>),
         partialSum: json['partial_sum'] == true,
         healthScore: json['health_score'] is Map<String, Object?>
-            ? HealthScore.fromJson(json['health_score']! as Map<String, Object?>)
+            ? HealthScore.fromJson(
+                json['health_score']! as Map<String, Object?>)
             : null,
         merged: json['merged'] == true,
         localDate: json['local_date'] as String?,
@@ -511,7 +518,8 @@ final class DiaryGoal {
         externalId: json['external_id'] as String? ?? '',
         effectiveFrom: json['effective_from'] as String? ?? '',
         targets: NutritionDocument.fromJson(
-          (json['targets'] as Map<String, Object?>?) ?? const <String, Object?>{},
+          (json['targets'] as Map<String, Object?>?) ??
+              const <String, Object?>{},
         ),
         formulaVersion: json['formula_version'] as String? ?? '',
         environment: json['environment'] as String? ?? '',
@@ -587,10 +595,12 @@ final class LoggedFood {
         foodType: json['food_type'] as String? ?? '',
         consumedQuantity: json['consumed_quantity'] as TcDecimal,
         nutrition: NutritionDocument.fromJson(
-          (json['nutrition'] as Map<String, Object?>?) ?? const <String, Object?>{},
+          (json['nutrition'] as Map<String, Object?>?) ??
+              const <String, Object?>{},
         ),
         foodSnapshot: Food.fromJson(
-          (json['food_snapshot'] as Map<String, Object?>?) ?? const <String, Object?>{},
+          (json['food_snapshot'] as Map<String, Object?>?) ??
+              const <String, Object?>{},
         ),
         selectedServingId: json['selected_serving_id'] as String? ?? '',
         eatenAt: json['eaten_at'] as String? ?? '',
@@ -681,7 +691,8 @@ final class DiaryCard {
         servingDescription: json['serving_description'] as String? ?? '',
         nutrition: json['nutrition'] == null
             ? null
-            : NutritionDocument.fromJson(json['nutrition']! as Map<String, Object?>),
+            : NutritionDocument.fromJson(
+                json['nutrition']! as Map<String, Object?>),
         useCount: json['use_count'] == null ? null : _asInt(json['use_count']),
         lastUsedAt: json['last_used_at'] as String?,
         favouritedAt: json['favourited_at'] as String?,
@@ -748,7 +759,6 @@ final class DiaryCards {
   final String environment;
 }
 
-
 /// One of the end user's own foods, as `GET /v1/diary/foods/search` lists it.
 final class OwnFoodSearchResult {
   /// Creates a result.
@@ -764,7 +774,8 @@ final class OwnFoodSearchResult {
   });
 
   /// Reads one element of `results[]`.
-  factory OwnFoodSearchResult.fromJson(Map<String, Object?> json) => OwnFoodSearchResult(
+  factory OwnFoodSearchResult.fromJson(Map<String, Object?> json) =>
+      OwnFoodSearchResult(
         foodId: json['food_id'] as String? ?? '',
         foodType: json['food_type'] as String? ?? '',
         name: json['name'] as String? ?? '',
@@ -817,7 +828,8 @@ final class OwnFoodPage {
   factory OwnFoodPage.fromJson(Map<String, Object?> json) => OwnFoodPage(
         externalId: json['external_id'] as String? ?? '',
         foods: List.unmodifiable([
-          for (final item in (json['foods'] as List<Object?>?) ?? const <Object?>[])
+          for (final item
+              in (json['foods'] as List<Object?>?) ?? const <Object?>[])
             if (item is Map<String, Object?>) Food.fromJson(item),
         ]),
         nextCursor: json['next_cursor'] as String?,
@@ -854,12 +866,15 @@ final class OwnFoodSearchResults {
   });
 
   /// Reads the response.
-  factory OwnFoodSearchResults.fromJson(Map<String, Object?> json) => OwnFoodSearchResults(
+  factory OwnFoodSearchResults.fromJson(Map<String, Object?> json) =>
+      OwnFoodSearchResults(
         externalId: json['external_id'] as String? ?? '',
         query: json['query'] as String? ?? '',
         results: [
-          for (final item in (json['results'] as List<Object?>?) ?? const <Object?>[])
-            if (item is Map<String, Object?>) OwnFoodSearchResult.fromJson(item),
+          for (final item
+              in (json['results'] as List<Object?>?) ?? const <Object?>[])
+            if (item is Map<String, Object?>)
+              OwnFoodSearchResult.fromJson(item),
         ],
         environment: json['environment'] as String? ?? '',
       );
@@ -889,12 +904,14 @@ final class DeletionReceipt {
   });
 
   /// Reads a delete response.
-  factory DeletionReceipt.fromJson(Map<String, Object?> json) => DeletionReceipt(
+  factory DeletionReceipt.fromJson(Map<String, Object?> json) =>
+      DeletionReceipt(
         externalId: json['external_id'] as String? ?? '',
         deleted: json['deleted'] == true,
         environment: json['environment'] as String? ?? '',
-        entriesRemoved:
-            json['entries_removed'] == null ? null : _asInt(json['entries_removed']),
+        entriesRemoved: json['entries_removed'] == null
+            ? null
+            : _asInt(json['entries_removed']),
         foodId: json['food_id'] as String?,
       );
 
@@ -912,6 +929,39 @@ final class DeletionReceipt {
 
   /// The food, on a custom-food delete.
   final String? foodId;
+}
+
+/// What clearing the recents list returns.
+final class RecentsCleared {
+  /// Creates a receipt.
+  const RecentsCleared({
+    required this.externalId,
+    required this.deleted,
+    required this.recentsRemoved,
+    required this.environment,
+  });
+
+  /// Reads a `DELETE /v1/diary/recents` response.
+  factory RecentsCleared.fromJson(Map<String, Object?> json) => RecentsCleared(
+        externalId: json['external_id'] as String? ?? '',
+        deleted: json['deleted'] == true,
+        recentsRemoved: json['recents_removed'] == null
+            ? 0
+            : _asInt(json['recents_removed']),
+        environment: json['environment'] as String? ?? '',
+      );
+
+  /// The end user.
+  final String externalId;
+
+  /// Whether the list was emptied.
+  final bool deleted;
+
+  /// How many foods were on the list. 0 when it was already empty.
+  final int recentsRemoved;
+
+  /// `test` or `live`.
+  final String environment;
 }
 
 /// An end-user session token (T-126).
@@ -990,7 +1040,8 @@ final class ErasureReceipt {
         completedAt: json['completed_at'] as String? ?? '',
         deleted: {
           for (final entry
-              in ((json['deleted'] as Map<String, Object?>?) ?? const {}).entries)
+              in ((json['deleted'] as Map<String, Object?>?) ?? const {})
+                  .entries)
             entry.key: _asInt(entry.value),
         },
         replayed: json['replayed'] == true,

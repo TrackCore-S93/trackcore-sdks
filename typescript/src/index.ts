@@ -217,6 +217,7 @@ export type {
   Card,
   CardList,
   DeletionReceipt,
+  RecentsCleared,
   ReorderResult,
   CopyResult,
   SessionToken,

@@ -83,6 +83,7 @@ export 'src/models/diary.dart'
     show
         DailyNutrition,
         DeletionReceipt,
+        RecentsCleared,
         ErasureReceipt,
         DiaryCard,
         DiaryCards,

@@ -42,6 +42,7 @@ import type {
   CopyResult,
   DailyNutrition,
   DeletionReceipt,
+  RecentsCleared,
   DiaryMeal,
   DiaryMeals,
   DiaryRange,
@@ -84,6 +85,7 @@ const INTEGER_FIELDS: ReadonlySet<string> = new Set([
   // only the scalar one is converted.
   "entries",
   "entries_removed",
+  "recents_removed",
   "position",
   "use_count",
   // Session TTL (T-126): whole seconds.
@@ -186,6 +188,7 @@ export const decodeCard = (body: JsonValue): Card => decode<Card>(body);
 export const decodeOwnFoodSearchResults = (body: JsonValue): OwnFoodSearchResults => decode<OwnFoodSearchResults>(body);
 export const decodeOwnFoodPage = (body: JsonValue): OwnFoodPage => decode<OwnFoodPage>(body);
 export const decodeDeletionReceipt = (body: JsonValue): DeletionReceipt => decode<DeletionReceipt>(body);
+export const decodeRecentsCleared = (body: JsonValue): RecentsCleared => decode<RecentsCleared>(body);
 export const decodeReorderResult = (body: JsonValue): ReorderResult => decode<ReorderResult>(body);
 export const decodeCopyResult = (body: JsonValue): CopyResult => decode<CopyResult>(body);
 export const decodeSessionToken = (body: JsonValue): SessionToken => decode<SessionToken>(body);

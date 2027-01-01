@@ -11,7 +11,6 @@ import '../models/diary.dart';
 import '../models/enums.dart';
 import '../models/food.dart';
 
-
 /// The diary surface.
 ///
 /// Reached through `TrackCoreClient.diary`; not constructed directly.
@@ -381,11 +380,29 @@ final class TrackCoreDiaryApi {
     return DiaryCards.fromJson(result.body);
   }
 
+  /// `DELETE /v1/diary/recents` — empty the recents list, for a "Clear all"
+  /// button.
+  ///
+  /// Only the list is emptied: diary entries, favourites and the end user's
+  /// own foods are left as they are. A food logged afterwards is back on the
+  /// list, with its use count starting again from 1. Clearing an empty list
+  /// is not an error; [RecentsCleared.recentsRemoved] is 0.
+  Future<RecentsCleared> clearRecents() async {
+    final result = await _transport.post(
+      '/v1/diary/recents',
+      method: 'DELETE',
+      contentType: 'application/json',
+      body: Uint8List(0),
+    );
+    return RecentsCleared.fromJson(result.body);
+  }
+
   /// `GET /v1/diary/foods/search` — search the end user's **own** foods.
   ///
   /// Deliberately not the provider search. Someone looking for their own
   /// "Mum's lasagne" does not want two hundred lasagnes from the provider.
-  Future<OwnFoodSearchResults> searchOwnFoods(String query, {int? limit}) async {
+  Future<OwnFoodSearchResults> searchOwnFoods(String query,
+      {int? limit}) async {
     final result = await _transport.get('/v1/diary/foods/search', query: {
       'q': query,
       if (limit != null) 'limit': '$limit',
@@ -411,7 +428,9 @@ final class TrackCoreDiaryApi {
     String? cursor,
     FoodType? type,
   }) async {
-    if (type != null && type != FoodType.customFood && type != FoodType.recipe) {
+    if (type != null &&
+        type != FoodType.customFood &&
+        type != FoodType.recipe) {
       throw ArgumentError.value(
           type, 'type', 'An end user makes custom foods and recipes only');
     }

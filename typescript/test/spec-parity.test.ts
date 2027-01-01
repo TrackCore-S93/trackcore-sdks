@@ -125,6 +125,10 @@ const DECLARED: Record<string, { all: string[]; optional: string[] }> = {
     all: ["external_id", "foods", "next_cursor", "environment"],
     optional: [],
   },
+  RecentsCleared: {
+    all: ["external_id", "deleted", "recents_removed", "environment"],
+    optional: [],
+  },
   Serving: {
     all: [
       "serving_id",

@@ -32,6 +32,7 @@ import {
   addFavourite,
   removeFavourite,
   listRecents,
+  clearRecents,
   searchOwnFoods,
   listOwnFoods,
   setGoal,
@@ -98,6 +99,7 @@ import type {
   OwnFoodSearchResults,
   OwnFoodPage,
   DeletionReceipt,
+  RecentsCleared,
   ReorderResult,
   CopyResult,
   SessionToken,
@@ -136,7 +138,7 @@ import type { JsonObject } from "./json.js";
 import type { AutocompleteResults, BarcodeLookup, BatchReadResult, Food, NlpResult, SearchResults } from "./models.js";
 
 /** The SDK version, stamped into the `User-Agent`. Kept in step with package.json. */
-export const VERSION = "0.16.0";
+export const VERSION = "0.17.0";
 
 /** Where the SDK points when neither `baseUrl` nor `TRACKCORE_BASE_URL` says otherwise. */
 export const DEFAULT_BASE_URL = "https://api.trackcore.app";
@@ -414,6 +416,8 @@ export class TrackCore {
       removeFavourite(this, foodId, options),
     /** `GET /v1/diary/recents`. See {@link listRecents}. */
     recents: (options?: { limit?: number; signal?: AbortSignal }): Promise<CardList> => listRecents(this, options),
+    /** `DELETE /v1/diary/recents`. See {@link clearRecents}. */
+    clearRecents: (options?: { signal?: AbortSignal }): Promise<RecentsCleared> => clearRecents(this, options),
     /** `GET /v1/diary/foods/search`. The end user's own foods, not the provider's. */
     searchOwnFoods: (params: { q: string; limit?: number; signal?: AbortSignal }): Promise<OwnFoodSearchResults> =>
       searchOwnFoods(this, params),

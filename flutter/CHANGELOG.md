@@ -6,6 +6,16 @@ This package follows [semantic versioning](https://semver.org). While the major
 version is `0`, the public surface may change in a minor release; from `1.0.0`
 it will not without a major bump (SDK-C11).
 
+## [0.18.0] - 2027-01-01
+
+### Added
+
+- `diary.clearRecents()` empties the end user's recents list, for a "Clear
+  all" button. Diary entries, favourites and the end user's own foods are
+  left as they are. A food logged afterwards is back on the list.
+  `recentsRemoved` is how many foods were on it, and is 0 when the list was
+  already empty.
+
 ## [0.17.0] - 2026-12-28
 
 ### Added

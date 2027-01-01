@@ -31,46 +31,109 @@ import 'support/fixtures.dart';
 const Map<String, Set<String>> modelKeys = {
   'HealthScore': {'score', 'version', 'positives', 'negatives', 'complete'},
   'Food': {
-    'food_id', 'food_type', 'name', 'brand', 'image_url', 'image_small_url',
+    'food_id',
+    'food_type',
+    'name',
+    'brand',
+    'image_url',
+    'image_small_url',
     'servings',
-    'default_serving_id', 'measurements', 'package_quantity', 'package_unit',
-    'servings_per_container', 'data_quality', 'ingredients',
+    'default_serving_id',
+    'measurements',
+    'package_quantity',
+    'package_unit',
+    'servings_per_container',
+    'data_quality',
+    'ingredients',
     'directions',
-    'recipe_servings', 'energy_reconciliation', 'tolerance_version',
-    'provenance', 'updated_at', 'etag',
+    'recipe_servings',
+    'energy_reconciliation',
+    'tolerance_version',
+    'provenance',
+    'updated_at',
+    'etag',
   },
   'Measurement': {
-    'label', 'detail', 'kind', 'serving_id', 'consumed_quantity_per_unit',
-    'default_amount', 'weight_g', 'volume_ml', 'is_default', 'nutrition',
+    'label',
+    'detail',
+    'kind',
+    'serving_id',
+    'consumed_quantity_per_unit',
+    'default_amount',
+    'weight_g',
+    'volume_ml',
+    'is_default',
+    'nutrition',
   },
   'Serving': {
-    'serving_id', 'serving_id_version', 'description', 'household_unit',
-    'base_quantity', 'metric_amount', 'metric_unit',
-    'gram_weight_per_household_unit', 'is_metric_default', 'is_synthesised',
+    'serving_id',
+    'serving_id_version',
+    'description',
+    'household_unit',
+    'base_quantity',
+    'metric_amount',
+    'metric_unit',
+    'gram_weight_per_household_unit',
+    'is_metric_default',
+    'is_synthesised',
     'nutrition',
   },
   'Provenance': {
-    'source', 'upstream_id', 'upstream_version', 'snapshot_at', 'confidence',
+    'source',
+    'upstream_id',
+    'upstream_version',
+    'snapshot_at',
+    'confidence',
     'fields',
   },
   'EnergyReconciliation': {
-    'provider_value', 'computed_value', 'variance_pct', 'flagged',
-    'tolerance_version', 'reason', 'energy_source', 'basis',
+    'provider_value',
+    'computed_value',
+    'variance_pct',
+    'flagged',
+    'tolerance_version',
+    'reason',
+    'energy_source',
+    'basis',
     'basis_serving_id',
   },
   'SearchResults': {
-    'query', 'search_type', 'page', 'page_size', 'page_size_clamped',
-    'total_results', 'has_more', 'results',
+    'query',
+    'search_type',
+    'page',
+    'page_size',
+    'page_size_clamped',
+    'total_results',
+    'has_more',
+    'results',
   },
   'BatchReadResult': {'found', 'missing'},
   'OwnFoodPage': {'external_id', 'foods', 'next_cursor', 'environment'},
+  'RecentsCleared': {
+    'external_id',
+    'deleted',
+    'recents_removed',
+    'environment',
+  },
   'BarcodeLookup': {
-    'barcode', 'barcode_format', 'status', 'food', 'resolved_by',
+    'barcode',
+    'barcode_format',
+    'status',
+    'food',
+    'resolved_by',
     'suggestion_url',
   },
   'Capability': {
-    'code', 'name', 'description', 'availability', 'selectable', 'billable',
-    'requires_entitlement', 'billed_as', 'requires_dpa', 'cost_class',
+    'code',
+    'name',
+    'description',
+    'availability',
+    'selectable',
+    'billable',
+    'requires_entitlement',
+    'billed_as',
+    'requires_dpa',
+    'cost_class',
   },
   'CapabilityCatalogue': {'environment', 'capabilities'},
   'Feature': {'code', 'name', 'enabled', 'reason'},
@@ -148,7 +211,8 @@ void main() {
           Set<String>? expected,
         }) {
           final declared = expected ?? _inlineEnum(source, schema);
-          expect(declared, isNotEmpty, reason: '$schema has no enum in the spec');
+          expect(declared, isNotEmpty,
+              reason: '$schema has no enum in the spec');
           expect(
             values.map((v) => v.wireName).where((n) => n.isNotEmpty).toSet(),
             declared,
@@ -188,9 +252,15 @@ void main() {
         // …and the pinned ones really are in the document, so a spec change
         // that widens one of them fails here rather than passing silently.
         for (final value in [
-          'per_100g', 'per_100ml', 'as_provided', 'coming_soon', 'retired',
-          'open_food_facts', 'insufficient_macros',
-          'provider_energy_zero_with_macros', 'no_energy_available',
+          'per_100g',
+          'per_100ml',
+          'as_provided',
+          'coming_soon',
+          'retired',
+          'open_food_facts',
+          'insufficient_macros',
+          'provider_energy_zero_with_macros',
+          'no_energy_available',
         ]) {
           expect(source, contains(value), reason: value);
         }
@@ -245,7 +315,8 @@ void main() {
         expect(food.energyReconciliation!.variancePct, isA<TcDecimal>());
       });
 
-      test('a leading-zero upstream id would survive, which is why it is a '
+      test(
+          'a leading-zero upstream id would survive, which is why it is a '
           'string', () {
         final decoded = TcJson.decodeObject(
           '{"source":"off","upstream_id":"0012345678905",'
@@ -279,8 +350,8 @@ void main() {
       final beyondDouble = TcDecimal.parse('9007199254740993');
       expect(beyondDouble.toString(), '9007199254740993');
       expect(beyondDouble.toBigIntExact(), BigInt.parse('9007199254740993'));
-      expect(beyondDouble.toDoubleLossy().toStringAsFixed(0),
-          '9007199254740992',
+      expect(
+          beyondDouble.toDoubleLossy().toStringAsFixed(0), '9007199254740992',
           reason: 'the control: this is what a double does to it');
       expect(beyondDouble, isNot(TcDecimal.parse('9007199254740992')));
 
@@ -290,7 +361,8 @@ void main() {
       expect(decoded['n'].toString(), '9007199254740993');
       expect(decoded['m'].toString(), '138.000');
       expect(decoded['p'].toString(), '0.1');
-      expect(TcJson.encode(decoded), '{"n":9007199254740993,"m":138.000,"p":0.1}');
+      expect(
+          TcJson.encode(decoded), '{"n":9007199254740993,"m":138.000,"p":0.1}');
     });
   });
 }
@@ -299,15 +371,15 @@ void main() {
 Set<String> _propertiesOf(String spec, String schema) {
   final body = _schemaBody(spec, schema);
   if (body == null) return const {};
-  final properties = RegExp(r'^      properties:\n', multiLine: true)
-      .firstMatch(body);
+  final properties =
+      RegExp(r'^      properties:\n', multiLine: true).firstMatch(body);
   if (properties == null) return const {};
   final rest = body.substring(properties.end);
   final names = <String>{};
   for (final line in rest.split('\n')) {
     if (line.trim().isEmpty) continue;
-    final match = RegExp(r'^        ([A-Za-z_][A-Za-z0-9_]*):\s*$')
-        .firstMatch(line);
+    final match =
+        RegExp(r'^        ([A-Za-z_][A-Za-z0-9_]*):\s*$').firstMatch(line);
     if (match != null) {
       names.add(match.group(1)!);
       continue;
@@ -368,7 +440,8 @@ Set<String> _errorCodeEnum(String spec) {
 }
 
 /// The raw YAML of one schema, for assertions about `required:` blocks.
-String _schemaSlice(String spec, String schema) => _schemaBody(spec, schema) ?? '';
+String _schemaSlice(String spec, String schema) =>
+    _schemaBody(spec, schema) ?? '';
 
 String? _schemaBody(String spec, String schema) {
   final start = RegExp('^    $schema:\\n', multiLine: true).firstMatch(spec);

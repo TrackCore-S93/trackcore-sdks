@@ -872,6 +872,15 @@ export interface DeletionReceipt {
   readonly environment: "test" | "live";
 }
 
+/** What `diary.clearRecents()` returns. */
+export interface RecentsCleared {
+  readonly external_id: string;
+  readonly deleted: boolean;
+  /** How many foods were on the list. `0` when it was already empty. */
+  readonly recents_removed: number;
+  readonly environment: "test" | "live";
+}
+
 export interface ReorderResult {
   readonly external_id: string;
   readonly meal_id: string;

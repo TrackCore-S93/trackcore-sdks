@@ -1,4 +1,4 @@
-import { decodeCard, decodeCardList, decodeCopyResult, decodeDailyNutrition, decodeDeletionReceipt, decodeDiaryMeal, decodeDiaryMeals, decodeDiaryRange, decodeGoal, decodeLoggedFood, decodeOwnFoodPage, decodeOwnFoodSearchResults, decodeReorderResult } from "../decode.js";
+import { decodeCard, decodeCardList, decodeCopyResult, decodeDailyNutrition, decodeDeletionReceipt, decodeRecentsCleared, decodeDiaryMeal, decodeDiaryMeals, decodeDiaryRange, decodeGoal, decodeLoggedFood, decodeOwnFoodPage, decodeOwnFoodSearchResults, decodeReorderResult } from "../decode.js";
 import { Decimal } from "../decimal.js";
 import type { HasTransport } from "./foods";
 import { decimalOrNull } from "./profile.js";
@@ -15,6 +15,7 @@ import type {
   OwnFoodPage,
   DiaryMeal,
   DeletionReceipt,
+  RecentsCleared,
   ReorderResult,
   CopyResult,
 } from "../models";
@@ -473,6 +474,27 @@ export async function listRecents(
     signal: options?.signal,
   });
   return decodeCardList(response.body);
+}
+
+/**
+ * `DELETE /v1/diary/recents` — empty the end user's recents list, for a
+ * "Clear all" button.
+ *
+ * Only the list is emptied: diary entries, favourites and the user's own
+ * foods are left as they are. A food logged afterwards is back on the list,
+ * with its `use_count` starting again from 1. Clearing an empty list is not
+ * an error; `recents_removed` is `0`.
+ */
+export async function clearRecents(
+  client: HasTransport,
+  options?: { readonly signal?: AbortSignal | undefined },
+): Promise<RecentsCleared> {
+  const response = await client.transport.request({
+    method: "DELETE",
+    path: "/v1/diary/recents",
+    signal: options?.signal,
+  });
+  return decodeRecentsCleared(response.body);
 }
 
 /**

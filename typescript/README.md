@@ -39,16 +39,16 @@ package as a tarball, and npm, Bun, pnpm and yarn all install it from the URL
 (yarn 2 and later want the package name in front of it):
 
 ```sh
-npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.16.0/trackcore-sdk-0.16.0.tgz
-bun add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.16.0/trackcore-sdk-0.16.0.tgz
-pnpm add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.16.0/trackcore-sdk-0.16.0.tgz
-yarn add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.16.0/trackcore-sdk-0.16.0.tgz            # yarn 1
-yarn add @trackcore/sdk@https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.16.0/trackcore-sdk-0.16.0.tgz     # yarn 2 and later
+npm install https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.17.0/trackcore-sdk-0.17.0.tgz
+bun add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.17.0/trackcore-sdk-0.17.0.tgz
+pnpm add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.17.0/trackcore-sdk-0.17.0.tgz
+yarn add https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.17.0/trackcore-sdk-0.17.0.tgz            # yarn 1
+yarn add @trackcore/sdk@https://github.com/TrackCore-S93/trackcore-sdks/releases/download/typescript-v0.17.0/trackcore-sdk-0.17.0.tgz     # yarn 2 and later
 ```
 
 The releases are listed at
 https://github.com/TrackCore-S93/trackcore-sdks/releases, tagged
-`typescript-vX.Y.Z`; change `0.16.0` (twice) to pin another one. The package
+`typescript-vX.Y.Z`; change `0.17.0` (twice) to pin another one. The package
 lives in the `typescript` folder of a repository that holds every TrackCore
 SDK, and no package manager installs from a folder of a git repository, so the
 tarball is the only way to install it.
@@ -738,6 +738,21 @@ of `image`. It comes back as `food.image_url`, with `image_small_url` `null`.
 Passing both in one call is refused.
 
 ---
+
+### Recent foods, and "Clear all"
+
+`diary.recents` is the foods the end user logged most recently, at most 50.
+`diary.clearRecents` empties that list:
+
+```ts
+const { cards } = await trackcore.diary.recents();
+const cleared = await trackcore.diary.clearRecents();
+cleared.recents_removed;   // how many foods were on the list, 0 if it was empty
+```
+
+Only the list is emptied. Diary entries, favourites and the end user's own
+foods are left as they are, and a food logged afterwards is back on the list.
+From 0.17.0.
 
 ## What this SDK will not do for you
 
